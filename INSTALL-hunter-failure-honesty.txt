@@ -1,0 +1,117 @@
+HOW TO INSTALL: hunter-failure-honesty.zip
+==========================================
+
+WHAT THIS FIXES
+---------------
+Before this change, if Hunter.io could not be asked — a bad key, a used-up
+quota, a rate limit, Hunter being down, or no internet — the app treated it
+exactly like "this business has no emails on record". You could not tell the
+difference between "there are none" and "the lookup never happened".
+
+After this change, a failed lookup says why it failed, in plain words, and is
+recorded on the lead's activity timeline. An empty result now means only one
+thing: Hunter looked, and there genuinely are no emails.
+
+WHAT IS IN THE ZIP (5 files)
+----------------------------
+  backend\modules\enrichment.py     <- the fix itself
+  backend\routers\leads.py          <- records a failed lookup instead of hiding it
+  backend\test_enrichment.py        <- the manual test script now says which it was
+  backend\db\models.py              <- one comment line only, no behaviour change
+  backend\check_hunter.py           <- NEW: read-only Hunter diagnostic you can reuse
+
+THERE IS NO DATABASE MIGRATION. Your leads.db is not touched.
+No settings change. No new API key needed. No new libraries.
+
+---------------------------------------------------------------
+STEP 1 — Stop the server
+---------------------------------------------------------------
+In the terminal where the app is running, press Ctrl + C.
+Wait until you get your normal prompt back (the "uvicorn ..." line stops).
+
+---------------------------------------------------------------
+STEP 2 — Extract the zip over your project folder
+---------------------------------------------------------------
+1. Right-click hunter-failure-honesty.zip  ->  "Extract All..."
+2. Set the destination to:
+
+   C:\Users\DELL\Documents\MY PROJECT\lead-gen-tool\lead-gen-tool
+
+   (that is the folder that has backend\ and frontend\ inside it)
+3. Click Extract, then "Yes" to replace files if Windows asks.
+
+The zip already contains the backend\ folder structure, so extracting into
+the project root puts every file in the right place. Do NOT extract it into
+the backend folder — that would create backend\backend\.
+
+---------------------------------------------------------------
+STEP 3 — Check the four files really were replaced
+---------------------------------------------------------------
+In VS Code, open backend\modules\enrichment.py and scroll about 20 lines down.
+You should see BOTH of these lines:
+
+   class EnrichmentNotConfigured(Exception):
+   class EnrichmentFailed(Exception):
+
+If you only see EnrichmentNotConfigured, the replace did not happen — extract
+again and choose "Replace" this time.
+
+---------------------------------------------------------------
+STEP 4 — Start the server again
+---------------------------------------------------------------
+   cd "C:\Users\DELL\Documents\MY PROJECT\lead-gen-tool\lead-gen-tool\backend"
+   .\venv\Scripts\activate
+   uvicorn main:app --reload
+
+(If 'activate' is blocked, run this first, exactly as before:
+ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass)
+
+---------------------------------------------------------------
+STEP 5 — Check that everything still works
+---------------------------------------------------------------
+Open http://127.0.0.1:8000 and go to the Leads list. It should load normally.
+Open any lead. The page should load normally, with its activity timeline.
+
+That is the whole install. Nothing should look different in normal use.
+
+---------------------------------------------------------------
+HOW TO SEE THE FIX WORKING (optional, 1 minute)
+---------------------------------------------------------------
+From the backend folder with venv active, run:
+
+   .\venv\Scripts\python.exe check_hunter.py microsoft.com
+
+You should see 5 real emails listed. That proves the normal path still works.
+
+Now deliberately break it:
+
+   .\venv\Scripts\python.exe check_hunter.py microsoft.com --badkey
+
+--badkey does NOT read or send your real key. It sends a fake one instead.
+You should see:
+
+   HTTP status: 401
+   Hunter reported an ERROR in the reply body:
+     - id=authentication_failed ...
+
+and the script stops there rather than reporting "0 emails". That is the fix:
+a rejection now says so. It costs one search credit, and only if Hunter
+counts rejected keys (it usually does not).
+
+---------------------------------------------------------------
+IF YOU EVER WANT TO TEST A REAL DOMAIN AGAINST HUNTER
+---------------------------------------------------------------
+   .\venv\Scripts\python.exe check_hunter.py somedomain.com
+
+It prints: the domain, your key masked (never the full key), the HTTP status,
+Hunter's own error message if it refused, and how many emails came back.
+It writes nothing and changes no lead. Safe to run with the server running
+or stopped.
+
+---------------------------------------------------------------
+IF SOMETHING GOES WRONG
+---------------------------------------------------------------
+The app refuses to start, or a page shows an error:
+ 1. Make sure you extracted into the PROJECT ROOT, not into backend\.
+ 2. Re-read STEP 3 above and confirm the two class lines are both present.
+ 3. Send me the exact error text. Do not delete leads.db.

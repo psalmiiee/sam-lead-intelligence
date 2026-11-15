@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Website Proposal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/proposal.css" />
+</head>
+<body class="proposal-body">
+
+  <div id="proposalLoading" class="proposal-state">Loading proposal…</div>
+  <div id="proposalError" class="proposal-state hidden"></div>
+
+  <div id="proposalBlocked" class="proposal-state hidden">
+    <strong id="blockedTitle" style="display:block; margin-bottom:0.5rem; color:#111827;"></strong>
+    <span id="blockedReason"></span>
+    <div style="margin-top:1rem;"><a id="blockedBack" href="index.html">← Back to the lead</a></div>
+  </div>
+
+  <div id="proposalWrap" class="hidden">
+    <div class="proposal-toolbar no-print">
+      <a id="backToLead" href="index.html">← Back to the lead</a>
+      <span id="placeholderStatus" class="proposal-status"></span>
+      <button class="proposal-btn primary" id="printBtn">Print / Save as PDF</button>
+    </div>
+
+    <div class="proposal-review no-print">
+      <strong>Before you send:</strong> this page is an editable document — click any text to change it. Yellow items are placeholders only you can fill in (prices, your phone number, what you actually saw when you searched). Also review the defaults I filled in: 5 pages, 2 rounds of changes, 50% deposit, a 3-week timeline, and the ownership terms. Send it only after the owner has replied, as a PDF. This is a business template, not legal advice.
+    </div>
+
+    <article id="proposalPage" class="proposal-page" contenteditable="true" spellcheck="true"></article>
+  </div>
+
+  <script src="js/shared.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/proposal-template.js"></script>
+  <script src="js/proposal-page.js"></script>
+</body>
+</html>

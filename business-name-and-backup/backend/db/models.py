@@ -1,0 +1,221 @@
+import enum
+from datetime import datetime
+
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    Integer,
+    JSON,
+    String,
+    Text,
+)
+from sqlalchemy.orm import deferred, relationship
+
+from db.database import Base
+
+
+class LeadStatus(str, enum.Enum):
+    NEW = "New"
+    CONTACTED = "Contacted"
+    RESPONDED = "Responded"
+    NOT_INTERESTED = "Not Interested"
+    PASSED = "Passed"  # site already modern — deliberately not a target
+
+
+class LeadScoreTier(str, enum.Enum):
+    HIGH = "High"
+    MEDIUM = "Medium"
+    LOW = "Low"
+
+
+class Lead(Base):
+    __tablename__ = "leads"
+
+    id = Column(Integer, primary_key=True, index=True)
+    company_name = Column(String, nullable=False, index=True)
+    industry = Column(String, nullable=True)
+    country = Column(String(2), nullable=False)  # "US" | "NL"
+    city = Column(String, nullable=True)
+    state_or_province = Column(String, nullable=True)
+    address = Column(String, nullable=True)
+    phone = Column(String, nullable=True)
+    website_url = Column(String, nullable=True)
+    google_place_id = Column(String, nullable=True, unique=True, index=True)  # reused as a generic external-source dedupe key (Google place_id or "osm_<type>_<id>")
+
+    # Website assessment — populated by modules/site_assessment.py. Null fields
+    # mean "not yet assessed", not zero/false — the frontend must distinguish.
+    #
+    # has_website is a genuine three-state field, not a plain boolean:
+    #   True  = has a real, assessed website
+    #   False = a human has explicitly confirmed there is no website. The
+    #           only way to reach this is the "Confirm: no website" button on
+    #           the lead page, which clears any saved URL and then reassesses —
+    #           a blank Re-run Assessment is deliberately refused, because a
+    #           half-finished click used to be read as this confirmation.
+    #   None  = not yet checked at all. LocationIQ never reports websites,
+    #           so every LocationIQ-discovered lead starts here — this is
+    #           NOT the same claim as "confirmed no website" and must never
+    #           be displayed or scored as if it were.
+    has_website = Column(Boolean, nullable=True, default=None)
+    performance_score = Column(Integer, nullable=True)
+    mobile_friendly = Column(Boolean, nullable=True)
+    has_ssl = Column(Boolean, nullable=True)
+    assessment_issues = Column(JSON, nullable=True)  # list[str]
+    assessed_at = Column(DateTime, nullable=True)
+
+    # Mobile-viewport screenshot from the last assessment, stored as a
+    # base64 data URI (tens of KB). deferred() keeps it OUT of ordinary lead
+    # queries — it's only read by the dedicated /screenshot endpoint — so
+    # listing 100 leads doesn't drag 100 images off disk. has_screenshot is
+    # the cheap flag the UI uses to know whether one exists.
+    website_screenshot = deferred(Column(Text, nullable=True))
+    has_screenshot = Column(Boolean, nullable=False, default=False)
+
+    social_profiles = Column(JSON, nullable=True, default=dict)  # {"linkedin": url, ...}
+
+    lead_score = Column(Integer, nullable=True)  # 0-100, produced by modules/scoring.py
+    lead_score_tier = Column(
+        Enum(LeadScoreTier, values_callable=lambda enum_cls: [e.value for e in enum_cls]),
+        nullable=True,
+    )
+    score_factors = Column(JSON, nullable=True)  # list of {"reason": str, "points": int} — audit trail
+
+    outreach_email_subject = Column(String, nullable=True)
+    outreach_email_body = Column(Text, nullable=True)
+
+    notes = Column(Text, nullable=True)  # freeform — call notes, objections, context
+
+    status = Column(
+        Enum(LeadStatus, values_callable=lambda enum_cls: [e.value for e in enum_cls]),
+        nullable=False,
+        default=LeadStatus.NEW,
+    )
+    # Set ONLY when status actually changes (see routers/leads.py) — distinct
+    # from updated_at, which bumps on ANY field change (notes, reassessment,
+    # etc.) and so can't answer "how long has this lead sat in its current
+    # status", which the follow-up-reminder feature needs.
+    status_changed_at = Column(DateTime, default=datetime.utcnow)
+    suppressed = Column(Boolean, nullable=False, default=False)  # opt-out / do-not-contact
+
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    # Soft delete — None means "active, shows in the Leads panel normally".
+    # A timestamp means "sent to Recently Deleted", recoverable via
+    # /restore. Only the separate /permanent endpoint actually removes the
+    # row. This is what makes Undo possible.
+    deleted_at = Column(DateTime, nullable=True)
+
+    decision_makers = relationship(
+        "DecisionMaker", back_populates="lead", cascade="all, delete-orphan"
+    )
+
+    # NOTE on the two Enum columns above (status, lead_score_tier):
+    # SQLAlchemy's Enum type persists by member *name* by default (e.g. "NEW"),
+    # not member *value* (e.g. "New"). Every string this codebase assigns to
+    # these columns — from scoring.py, from the API's LeadUpdate payload — is
+    # a *value*-style string ("High", "Contacted"), which would fail a
+    # name-based lookup since case differs. values_callable= above forces
+    # SQLAlchemy to persist/validate by value instead, matching what the
+    # rest of the app actually sends it.
+
+
+class DecisionMaker(Base):
+    __tablename__ = "decision_makers"
+
+    id = Column(Integer, primary_key=True, index=True)
+    lead_id = Column(Integer, ForeignKey("leads.id"), nullable=False)
+    name = Column(String, nullable=True)  # manually entered — see enrichment.py note
+    title = Column(String, nullable=True)
+    email = Column(String, nullable=True)
+    email_verified = Column(Boolean, nullable=False, default=False)
+    linkedin_search_url = Column(String, nullable=True)
+
+    lead = relationship("Lead", back_populates="decision_makers")
+
+
+class LeadActivity(Base):
+    """
+    A real, append-only log of what actually happened to a lead and when —
+    status changes, outreach drafts generated, reassessments run, etc.
+    Entries are written at the point each event actually occurs (see the
+    relevant endpoints in routers/leads.py); nothing here is inferred or
+    backfilled after the fact.
+    """
+
+    __tablename__ = "lead_activity"
+
+    id = Column(Integer, primary_key=True, index=True)
+    lead_id = Column(Integer, ForeignKey("leads.id"), nullable=False, index=True)
+    event_type = Column(String, nullable=False)  # "status_change" | "outreach_drafted" | "reassessed" | "suppressed" | "restored"
+    description = Column(String, nullable=False)  # human-readable, e.g. "Status changed from New to Contacted"
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class SuppressionEntry(Base):
+    """Do-not-contact list, checked before any outreach draft is generated."""
+
+    __tablename__ = "suppression_list"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String, nullable=True, index=True)
+    domain = Column(String, nullable=True, index=True)
+    reason = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class AppSettings(Base):
+    """
+    Single-row table (id is always 1) holding every setting the Config
+    screen edits live. This is the one true source for these values at
+    runtime — .env is only used once, on first startup, to seed this row's
+    initial defaults (see db/config_service.py). After that, editing here
+    takes effect immediately with no server restart, which a .env file
+    can't do without re-reading it on every request.
+
+    API keys ARE stored here too, not kept .env-only — this is a
+    single-user local tool, not a multi-tenant service, so DB storage is a
+    reasonable trade for "no restart needed." They are still never
+    returned in full over the API — see schemas.ConfigOut's masking.
+    """
+
+    __tablename__ = "app_settings"
+
+    id = Column(Integer, primary_key=True, default=1)
+
+    google_places_api_key = Column(String, nullable=True)  # legacy — no longer used for discovery, kept so old DB rows don't error; see locationiq_api_key
+    locationiq_api_key = Column(String, nullable=True)
+    pagespeed_api_key = Column(String, nullable=True)
+    hunter_api_key = Column(String, nullable=True)
+
+    sender_name = Column(String, nullable=True)
+    # The user's own business name, printed on the audit report and the
+    # proposal. Optional: when blank, the documents fall back to a
+    # "[Your Business Name]" placeholder rather than inventing one.
+    business_name = Column(String, nullable=True)
+    sender_physical_address = Column(String, nullable=True)
+    unsubscribe_base_url = Column(String, nullable=True)
+    contact_email = Column(String, nullable=True)
+
+    request_delay_seconds = Column(Float, nullable=False, default=1.5)
+    target_countries = Column(JSON, nullable=False, default=lambda: ["US", "NL"])
+    target_industries = Column(
+        JSON,
+        nullable=False,
+        default=lambda: ["retail", "professional services", "hospitality", "healthcare", "automotive"],
+    )
+
+    # A "Contacted" lead with no status change since this many days ago
+    # shows up under the "Needs Follow-Up" filter (see routers/leads.py).
+    follow_up_reminder_days = Column(Integer, nullable=False, default=7)
+
+    score_no_website = Column(Integer, nullable=False, default=40)
+    score_low_performance = Column(Integer, nullable=False, default=25)
+    score_mobile_fail = Column(Integer, nullable=False, default=20)
+    score_no_ssl = Column(Integer, nullable=False, default=15)
+
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

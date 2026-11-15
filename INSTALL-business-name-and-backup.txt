@@ -1,0 +1,82 @@
+BUSINESS NAME + DATABASE BACKUP
+===============================
+
+What this adds
+--------------
+1. A "Your Business Name" field on the Config screen.
+   - It appears on reports and proposals as the sender's business.
+   - If you leave it blank, documents show a highlighted placeholder.
+     Nothing is ever invented for you.
+2. A "Back Up Database" button on the Config screen.
+   - Copies leads.db into a new backups\ folder next to it.
+   - Safe to press while the app is running.
+   - Keeps the 10 newest backups; older ones are deleted automatically.
+
+
+Files in this zip (10)
+----------------------
+backend\migrate_add_business_name.py   NEW file
+backend\db\models.py                   replaces yours
+backend\schemas.py                     replaces yours
+backend\routers\config.py              replaces yours
+frontend\config.html                   replaces yours
+frontend\js\config.js                  replaces yours
+frontend\js\api.js                     replaces yours
+frontend\js\proposal-template.js       replaces yours
+frontend\js\report.js                  replaces yours
+frontend\report.html                   replaces yours
+
+
+Install steps
+-------------
+1. Stop the server (Ctrl+C in its window), if it is running.
+
+2. In Windows File Explorer, open the folder
+   lead-gen-tool\lead-gen-tool
+
+3. Copy the zip here and right-click > Extract All.
+   Choose this same folder and say YES to replacing the existing files.
+   Check that all 10 files above were overwritten.
+
+4. By hand, copy the one new file:
+       backend\migrate_add_business_name.py
+   If it is not already in backend\ after extracting, drag it there.
+
+   (Windows sometimes puts the files in a sub-folder. If so, open that
+    sub-folder and move backend\ and frontend\ over the existing ones.)
+
+5. Open PowerShell in the project folder and update the database:
+
+   .\backend\venv\Scripts\python.exe backend\migrate_add_business_name.py
+
+   You should see it report that it added the column (or that it was
+   already there - running it twice is harmless).
+
+6. Restart the server:
+
+   .\start.ps1
+
+7. Open the Config screen. You should now see:
+   - a "Your Business Name" box
+   - a "Back Up Database" button
+
+
+Checking it worked
+------------------
+- Type your business name on Config, click Save, then refresh the page.
+  The name should still be there.
+- Click "Back Up Database". A line should say where the copy went, and
+  backend\backups\ (or the same folder as leads.db) should contain a
+  leads-YYYYMMDD-HHMMSS.db file.
+- Open a report or proposal: your business name should appear where it
+  used to show a placeholder.
+
+If the Config screen shows an error saying the database is missing a
+column, step 5 was not run. Run it, then restart the server.
+
+
+Your data
+---------
+Your leads.db is only read, never rewritten, by this update. The migration
+adds one empty column. Take a backup first anyway - that is what the new
+button is for.

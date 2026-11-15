@@ -1,0 +1,198 @@
+DEAL OUTCOME + DEAL VALUE TRACKING
+==================================
+14 files, one migration, one restart. About 5 minutes.
+
+WHAT THIS ADDS
+--------------
+A "Deal Outcome" card on each lead page where you record what actually
+happened: Won, Lost, or No Reply, plus what the deal was worth.
+
+A new section on the Stats page: how many leads sit in each outcome, your
+win rate, and the total value of won deals.
+
+BUILT IN
+--------
+15 November 2026.
+
+
+BEFORE YOU START
+----------------
+1. Stop the server if it is running: click into the PowerShell window that
+   runs uvicorn and press Ctrl+C.
+2. Close the browser tab showing the app.
+
+Do NOT skip the migration step later on. The new page needs four new
+database columns, and without them the app will refuse to load a lead with
+a readable error rather than crashing - but it will refuse.
+
+
+STEP 1 - BACK UP YOUR DATABASE
+------------------------------
+Do this even though the migration is safe. It takes ten seconds.
+
+In VS Code, in the Explorer on the left, find:  backend  ->  leads.db
+Right-click leads.db  ->  Copy
+Right-click the backend folder  ->  Paste
+You now have a file called "leads - Copy.db". Leave it there. If anything
+looks wrong afterwards, that copy is what you go back to.
+
+(If the app is still open, close it first. Copying a database that is being
+written to can produce a broken copy.)
+
+
+STEP 2 - EXTRACT THE ZIP INTO YOUR PROJECT FOLDER
+-------------------------------------------------
+Extract "deal-outcome-tracking.zip" into:
+
+    C:\Users\DELL\Documents\MY PROJECT\lead-gen-tool\lead-gen-tool
+
+That is the folder that contains "backend" and "frontend" - NOT the backend
+folder itself.
+
+When Windows asks "Do you want to replace the files in the destination?",
+choose "Replace the files in the destination". There are 14 files and all
+fourteen replace existing ones.
+
+The zip already contains the backend\ and frontend\ folders with the right
+shape, so the files land in the right places on their own.
+
+
+STEP 3 - RUN THE MIGRATION  (do this BEFORE restarting)
+-------------------------------------------------------
+This is the step people forget. It is what adds the four new columns.
+
+In VS Code, open a terminal:  Terminal menu  ->  New Terminal
+
+Then type these four lines, one at a time, pressing Enter after each:
+
+    cd backend
+    Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+    .\venv\Scripts\activate
+    python migrate_add_deal_outcome.py
+
+You should see exactly this:
+
+      deal_outcome: added.
+      deal_outcome_at: added.
+      deal_value: added.
+      deal_currency: added.
+
+    Added 4 column(s) to leads. Existing leads are untouched and have no
+    outcome recorded.
+
+If you see "already exists" instead, that is also fine - it means it was
+already done and nothing was changed.
+
+If you see an error instead, STOP and tell me the exact text. Do not
+continue to Step 4.
+
+
+STEP 4 - START THE SERVER
+-------------------------
+In the same terminal, still with (venv) showing at the start of the line:
+
+    uvicorn main:app --reload
+
+Wait for "Application startup complete", then open:
+
+    http://127.0.0.1:8000
+
+
+HOW TO USE IT
+-------------
+On a lead page, scroll to the "Deal Outcome" card:
+
+  Outcome      Not recorded / Won / Lost / No Reply
+  Deal value   a number, e.g. 2450
+  Currency     three letters, e.g. EUR (it capitalises itself)
+
+Press "Save Outcome".
+
+Notes on how it behaves, on purpose:
+
+- "Not recorded" is NOT the same as "Lost". Most leads will sit at "Not
+  recorded" for a long time, and that is correct, not a gap to fill.
+- Outcome is separate from Status at the top of the page. Status is where
+  the conversation is; Outcome is what it produced. Marking a lead Lost
+  does not change its Status.
+- Currency needs three letters. It is not detected from the country - you
+  type it, so nothing is guessed.
+- If you save a value without a currency, the card tells you it is not
+  counted in any total yet. It does not assume a currency.
+- A value with no currency, or a Won deal with no value, is deliberately
+  left out of the totals rather than treated as zero. The Stats page says
+  how many won deals have no figure yet, so a total is never silently
+  incomplete.
+
+On the Stats page, section "07 // Outcomes & Won Revenue":
+
+- Won / Lost / No Reply / No Outcome counts.
+- Win rate = Won divided by (Won + Lost). Leads still waiting for a reply
+  are NOT counted in it, so an inbox full of unanswered emails cannot make
+  your win rate look terrible.
+- If nothing is decided yet it shows a dash, not 0%. Nought would claim you
+  had lost deals you never lost.
+- Won value is shown PER CURRENCY and is never added together. This tool
+  holds no exchange rates, so a single combined number would be invented.
+  If you want one figure, convert it yourself and enter it in one currency.
+
+
+CHECKING IT WORKED
+------------------
+1. Open a lead. The "Deal Outcome" card is there.
+2. Pick "Won", type 1000, currency EUR, press Save Outcome.
+   - A green toast says "Outcome saved."
+   - The wording under the card updates.
+   - The Activity section at the bottom gains an entry like
+     "Outcome changed from not recorded to Won".
+3. Open Stats. Section 07 shows Won: 1, win rate 100%, and EUR 1.000,00.
+4. Set that same lead back to "Not recorded" and save. Stats should go back
+   to zero won. The value you typed stays in the field - clearing an
+   outcome does not silently delete a number you entered.
+
+
+WHAT I COULD NOT CHECK
+----------------------
+- I have not run this in your app. Everything below was tested outside it.
+- The JavaScript WAS executed for real (Node.js v26.13.1 is installed on
+  this machine - an earlier note claiming otherwise was wrong). The page
+  scripts were run in a simulated browser and the Save Outcome button was
+  actually clicked. What was NOT done is loading the page in a real browser
+  against the live server - so a genuine end-to-end click is still yours to
+  do, in "CHECKING IT WORKED" above.
+- The exact money formatting for each currency was not seen on screen. It
+  uses the browser's built-in Intl.NumberFormat and the code paths were
+  exercised, but the rendered string was not viewed.
+
+WHAT WAS TESTED
+---------------
+- 80 automated checks against a COPY of your leads.db. Your real database
+  was never written to during testing.
+- The migration was run on that copy: it added the four columns, every
+  existing lead row came out byte-for-byte identical, and no lead was given
+  an invented outcome or value.
+- Running the migration twice does nothing the second time.
+- Bad input is refused with a readable message: an unknown outcome, a
+  negative value, three decimal places, a four-letter currency, a currency
+  with a digit in it.
+- Mixed currencies stay separate: EUR and USD totals never combine.
+- A value with no currency is left out of every total rather than assumed.
+- Win rate is calculated over decided leads only.
+- CSV and JSON export both include the four new columns.
+- Every element ID the scripts look for exists in both changed pages.
+- 54 automated browser-simulation checks (tests/test_outcome_ui.js, run
+  under Node): the real page scripts were loaded, a lead was rendered, the
+  Save Outcome button was clicked, and the exact request it sent was
+  inspected - outcome "Won", value sent as the number 2450.5, "eur"
+  upper-cased to "EUR". Bad input was confirmed to send nothing at all. The
+  Stats page was rendered from real-shaped data and the three currencies
+  were confirmed NOT to be added together.
+
+
+WHAT TO TELL ME IF SOMETHING IS WRONG
+-------------------------------------
+The exact error text, and which step it appeared at. If the app will not
+start, the first few lines of red text in the terminal are the useful part.
+
+The file "leads - Copy.db" from Step 1 is your way back. Say so and I will
+walk you through restoring it.

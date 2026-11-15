@@ -1,0 +1,57 @@
+# ---------------------------------------------------------------------------
+# What must NEVER be in version control
+# ---------------------------------------------------------------------------
+
+# The database. It holds your real leads, your typed notes, and every API key
+# sitting in the app_settings table in plain text (see CLAUDE.md section 5.13).
+# Committing it would put your LocationIQ / PageSpeed / Hunter keys into git
+# history forever — and even "deleting" a later commit does not remove them
+# from the history. Your backups are just as sensitive, so they go too.
+leads.db
+leads.db-journal
+leads.db-wal
+leads.db-shm
+leads.db.bak
+leads-backup-before-migration.db
+*.db
+*.db.bak
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Real environment files. Only .env.example is safe to commit — it has
+# placeholder values and documents what each setting means.
+.env
+.env.local
+.env.*.local
+
+# The Python virtual environment. It is thousands of files, it is specific to
+# this machine's Python install, and it can be rebuilt from requirements.txt
+# with one command. Committing it would bloat the repository permanently.
+venv/
+.venv/
+
+# Python's own caches, created whenever anything is imported or tested.
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---------------------------------------------------------------------------
+# Editor / OS noise — not part of the project
+# ---------------------------------------------------------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------------------------------------------------------------------------
+# Deliberately KEPT in version control
+# ---------------------------------------------------------------------------
+# The delivery zips (lead-detail-3-features.zip, safe-save-rollback.zip, ...)
+# and their INSTALL-*.txt notes are NOT ignored. They are your actual record
+# of what was shipped to you and when, and the install notes are the only
+# written instructions for those changes. They are small (10-25 KB each).

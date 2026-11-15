@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lead Intelligence — Stats</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="pulse-dot"></span>
+        <div class="sidebar-brand-text">
+          <span class="mono label-lg" style="font-size:0.6875rem; letter-spacing:0.04em;">LEAD INTEL</span>
+          <span class="mono" style="font-size:0.5625rem; color: var(--text-muted);">DEV-OPS TOOLING</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="index.html">Leads</a>
+        <a href="inspect.html">Inspect</a>
+        <a href="stats.html" class="active">Stats</a>
+        <a href="config.html">Config</a>
+      </nav>
+      <div class="sidebar-footer">
+        AUTOMATION: MANUAL TRIGGER ONLY<br />
+        NO AUTO-SEND — DRAFTS ONLY
+      </div>
+    </aside>
+
+    <div class="main">
+      <div id="statsLoading" class="state-panel">
+        <div class="state-icon mono">···</div>
+        <div class="state-title">LOADING STATS</div>
+        <div class="state-body">Computing counts from the current database.</div>
+      </div>
+
+      <div id="statsError" class="state-panel hidden">
+        <div class="state-icon mono">!</div>
+        <div class="state-title">COULD NOT LOAD STATS</div>
+        <div class="state-body" id="statsErrorBody">Is the backend running?</div>
+      </div>
+
+      <div id="statsPage" class="stats-page hidden">
+        <h1>Stats</h1>
+
+        <section class="card">
+          <div class="card-title">01 // Pipeline Totals</div>
+          <div class="stats-totals-grid">
+            <div class="stat-total">
+              <span class="stat-total-value" id="statTotalLeads">0</span>
+              <span class="stat-total-label">Total Leads</span>
+            </div>
+            <div class="stat-total">
+              <span class="stat-total-value" id="statSuppressed">0</span>
+              <span class="stat-total-label">Suppressed</span>
+            </div>
+            <div class="stat-total">
+              <span class="stat-total-value" id="statDrafts">0</span>
+              <span class="stat-total-label">Outreach Drafts Generated</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">02 // Score Tier Breakdown</div>
+          <div id="tierBars"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">03 // Status Breakdown</div>
+          <div id="statusRows"></div>
+        </section>
+
+        <div class="stats-two-col">
+          <section class="card">
+            <div class="card-title">04 // Geography</div>
+            <div id="geoRows"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-title">05 // Industry Breakdown</div>
+            <div id="industryRows"></div>
+          </section>
+        </div>
+
+        <section class="card">
+          <div class="card-title">07 // Outcomes & Won Revenue</div>
+          <div class="config-note" style="margin-bottom:0.5rem;">
+            Outcome is recorded by hand on each lead. "No Outcome" means nothing has been recorded yet — it is not a loss.
+          </div>
+          <div id="outcomeRows"></div>
+          <div class="config-note" style="margin-top:0.5rem;">
+            Win rate counts decided leads only (Won ÷ (Won + Lost)); leads still awaiting a reply do not drag it down.
+          </div>
+          <div class="count-row" style="margin-top:0.5rem; border-top:1px solid var(--hairline); padding-top:0.5rem;">
+            <span>Win rate (decided leads only)</span>
+            <span class="count-row-value" id="winRateValue">—</span>
+          </div>
+          <div style="margin-top:0.75rem;">
+            <div class="config-note" style="margin-bottom:0.25rem;">
+              Won value, per currency. Never added together — this tool holds no exchange rates, so a combined figure would be invented.
+            </div>
+            <div id="wonValueRows"></div>
+            <div id="wonValueGapNote" class="config-note" style="margin-top:0.25rem;"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">06 // Website Issue Frequency</div>
+          <div class="config-note" style="margin-bottom:0.5rem;">Counts only CONFIRMED findings — leads not yet checked are excluded (see Score Tier Breakdown's "Not Scored" row for those).</div>
+          <div id="issueRows"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/shared.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/stats.js"></script>
+</body>
+</html>

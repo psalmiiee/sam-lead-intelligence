@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lead Intelligence — Inspect</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="pulse-dot"></span>
+        <div class="sidebar-brand-text">
+          <span class="mono label-lg" style="font-size:0.6875rem; letter-spacing:0.04em;">LEAD INTEL</span>
+          <span class="mono" style="font-size:0.5625rem; color: var(--text-muted);">DEV-OPS TOOLING</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="index.html">Leads</a>
+        <a href="inspect.html" class="active">Inspect</a>
+        <a href="stats.html">Stats</a>
+        <a href="config.html">Config</a>
+      </nav>
+      <div class="sidebar-footer">
+        AUTOMATION: MANUAL TRIGGER ONLY<br />
+        NO AUTO-SEND — DRAFTS ONLY
+      </div>
+    </aside>
+
+    <div class="main">
+      <div id="inspectLoading" class="state-panel">
+        <div class="state-icon mono">···</div>
+        <div class="state-title">LOADING INSPECT</div>
+      </div>
+
+      <div id="inspectError" class="state-panel hidden">
+        <div class="state-icon mono">!</div>
+        <div class="state-title">COULD NOT LOAD</div>
+        <div class="state-body" id="inspectErrorBody">Is the backend running?</div>
+      </div>
+
+      <div id="inspectPage" class="stats-page hidden">
+        <h1>Inspect</h1>
+        <p class="config-note" style="margin: -0.5rem 0 0.5rem 0;">Click any row below to view those leads in the Leads panel.</p>
+
+        <div class="stats-two-col">
+          <section class="card">
+            <div class="card-title">Geography</div>
+            <div id="geoRows" class="clickable-rows"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-title">Industry</div>
+            <div id="industryRows" class="clickable-rows"></div>
+          </section>
+        </div>
+
+        <section class="card">
+          <div class="card-title">Website Issues</div>
+          <div id="issueRows" class="clickable-rows"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">Follow-Up</div>
+          <div id="followupRows" class="clickable-rows"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">Recently Deleted</div>
+          <div id="deletedEmptyState" class="hidden" style="color: var(--text-muted); font-size: 0.8125rem; padding: 0.5rem 0;">
+            Nothing in Recently Deleted.
+          </div>
+          <div id="deletedRows"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/shared.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/inspect.js"></script>
+</body>
+</html>

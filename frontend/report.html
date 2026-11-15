@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Website Technical Audit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/report.css" />
+</head>
+<body class="report-body">
+
+  <div id="reportLoading" class="report-state">Loading report…</div>
+  <div id="reportError" class="report-state hidden"></div>
+
+  <div id="reportNotAssessed" class="report-state hidden">
+    <div style="max-width: 480px; margin: 0 auto;">
+      <strong style="display:block; margin-bottom:0.5rem; color:#111827;">This lead hasn't been assessed yet</strong>
+      <span>This business was found but its website hasn't been checked yet, so there's nothing real to put in a report. Go back to the lead's detail page, add its real website URL (or confirm it has none) under "Re-run Assessment," then come back here.</span>
+      <div style="margin-top: 1rem;"><a href="index.html" style="color:#1e3a8a;">← Back to Ledger</a></div>
+    </div>
+  </div>
+
+  <div id="reportWrap" class="hidden" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+    <div class="report-toolbar no-print">
+      <a href="index.html" style="font-size: 0.8125rem; color: #6b7280; text-decoration: none;">← Back to Ledger</a>
+      <label class="report-toggle hidden" id="screenshotToggleLabel">
+        <input type="checkbox" id="includeScreenshotToggle" checked /> Include screenshot
+      </label>
+      <button class="btn primary" id="printBtn">Print / Save as PDF</button>
+    </div>
+
+    <div class="report-page">
+      <div>
+        <header class="report-header">
+          <div>
+            <h1 class="report-serif">Website Technical Audit</h1>
+            <p class="report-for">Prepared for: <strong id="companyName"></strong></p>
+          </div>
+          <div class="report-header-meta">
+            <div><span style="color:#9ca3af;">Prepared by:</span> <strong id="senderName"></strong></div>
+            <div id="preparedByBusinessRow"><span style="color:#9ca3af;">Business:</span> <strong id="businessName"></strong></div>
+            <div><span style="color:#9ca3af;">Date:</span> <strong id="auditDate"></strong></div>
+          </div>
+        </header>
+
+        <section class="report-overview">
+          <div>
+            <span class="overview-label">Site Overview</span>
+            <span>Website URL: <span class="report-mono overview-url" id="websiteUrl"></span></span>
+          </div>
+          <div class="overview-date" id="overviewDate"></div>
+        </section>
+
+        <figure class="report-screenshot hidden" id="reportScreenshotWrap">
+          <img id="reportScreenshot" alt="Mobile view of the website at the time of the audit" />
+          <figcaption>Mobile view of the site at the time of this audit</figcaption>
+        </figure>
+
+        <section>
+          <h2 class="report-serif report-section-title">Technical Findings</h2>
+          <div class="report-findings" id="findingsContainer"></div>
+        </section>
+
+        <section>
+          <h2 class="report-serif report-section-title">Summary</h2>
+          <div class="report-summary-box">
+            <textarea id="summaryText" rows="4"></textarea>
+          </div>
+        </section>
+      </div>
+
+      <footer class="report-footer">
+        <div>
+          <div class="footer-sender-name" id="footerSenderName"></div>
+          <div id="footerSenderAddress"></div>
+        </div>
+        <div class="report-footer-right">
+          <span style="color:#9ca3af;">Inquiries:</span>
+          <span id="footerContactEmail"></span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script src="js/shared.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/report.js"></script>
+</body>
+</html>

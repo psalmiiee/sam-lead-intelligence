@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(& \"backend\\\\venv\\\\Scripts\\\\python.exe\" --version)",
+      "PowerShell(backend\\\\venv\\\\Scripts\\\\python.exe -I _diag_query_leads.py backend\\\\leads.db)",
+      "PowerShell(backend\\\\venv\\\\Scripts\\\\python.exe -m py_compile backend\\\\modules\\\\site_assessment.py backend\\\\_test_pagespeed_messages.py)",
+      "PowerShell(backend\\\\venv\\\\Scripts\\\\python.exe -s backend\\\\_test_pagespeed_messages.py)",
+      "PowerShell(node -c frontend\\\\js\\\\report.js)",
+      "PowerShell(Get-ChildItem \"C:\\\\Program Files\",\"C:\\\\Program Files \\(x86\\)\",\"$env:LOCALAPPDATA\\\\Programs\" -Filter node.exe -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 3 FullName)",
+      "PowerShell(backend\\\\venv\\\\Scripts\\\\python.exe -m py_compile backend\\\\test_pagespeed_messages.py backend\\\\modules\\\\site_assessment.py)",
+      "PowerShell(& \"backend\\\\venv\\\\Scripts\\\\python.exe\" tests\\\\js_smoke_check.py frontend\\\\js\\\\lead-detail.js)",
+      "PowerShell(& \"backend\\\\venv\\\\Scripts\\\\python.exe\" tests\\\\js_smoke_check.py frontend\\\\js\\\\lead-detail.js frontend\\\\js\\\\lead-links.js frontend\\\\js\\\\proposal-page.js frontend\\\\js\\\\proposal-template.js)",
+      "PowerShell(& \"backend\\\\venv\\\\Scripts\\\\python.exe\" -c \"import uvicorn; print\\('uvicorn ok'\\)\")",
+      "PowerShell($l = Invoke-RestMethod http://127.0.0.1:8000/api/leads; $l.Count; $l | Select-Object -First 3 id,company_name,has_website,website_url,suppressed | Format-Table -AutoSize)",
+      "PowerShell($l = Invoke-RestMethod http://127.0.0.1:8000/api/leads; \\($l | Where-Object { $null -eq $_.has_website } | Select-Object -First 2 id,company_name,has_website | Format-Table -AutoSize | Out-String\\))",
+      "PowerShell($edge = \"C:\\\\Program Files \\(x86\\)\\\\Microsoft\\\\Edge\\\\Application\\\\msedge.exe\"; $dom = & $edge --headless=new --disable-gpu --user-data-dir=\"$env:TEMP\\\\edge-leadcheck\" --virtual-time-budget=10000 --dump-dom \"http://127.0.0.1:8000/lead-detail.html?id=5\"; $dom | Select-String -Pattern 'proposalLink|searchWebLink|searchMapsLink|confirmNoWebsiteBtn|detailError|companyName' | ForEach-Object { $_.Line.Trim\\(\\) })",
+      "PowerShell($edge = \"C:\\\\Program Files \\(x86\\)\\\\Microsoft\\\\Edge\\\\Application\\\\msedge.exe\"; $dom = & $edge --headless --disable-gpu --no-sandbox --user-data-dir=\"$env:TEMP\\\\edge-leadcheck\" --virtual-time-budget=10000 --dump-dom \"http://127.0.0.1:8000/lead-detail.html?id=5\" 2>$null; \"LEN=\" + \\($dom | Measure-Object -Character\\).Characters; \\($dom -join \"`n\"\\).Substring\\(0, [Math]::Min\\(600, \\($dom -join \"`n\"\\).Length\\)\\))",
+      "PowerShell($edge = \"C:\\\\Program Files \\(x86\\)\\\\Microsoft\\\\Edge\\\\Application\\\\msedge.exe\"; $out = \"$env:TEMP\\\\lead5.png\"; & $edge --headless --disable-gpu --user-data-dir=\"$env:TEMP\\\\edge-leadcheck\" --virtual-time-budget=10000 --window-size=1500,1400 --screenshot=\"$out\" \"http://127.0.0.1:8000/lead-detail.html?id=5\" 2>$null; if \\(Test-Path $out\\) { \\(Get-Item $out\\).Length } else { \"NO FILE\" })",
+      "PowerShell(& \"backend\\\\venv\\\\Scripts\\\\python.exe\" tests\\\\js_smoke_check.py frontend\\\\js\\\\api.js frontend\\\\js\\\\shared.js)",
+      "PowerShell(& \"backend\\\\venv\\\\Scripts\\\\python.exe\" -m py_compile tests\\\\js_smoke_check.py)",
+      "PowerShell(& \"backend\\\\venv\\\\Scripts\\\\python.exe\" -m py_compile backend\\\\routers\\\\leads.py)",
+      "PowerShell(& \"backend\\\\venv\\\\Scripts\\\\python.exe\" -c \"import sys; sys.path.insert\\(0, 'backend'\\); import routers.leads as m; print\\('import ok'\\); print\\(any\\('field blank' in str\\(x\\) for x in dir\\(m\\)\\)\\)\")",
+      "PowerShell(& \"backend\\\\venv\\\\Scripts\\\\python.exe\" backend\\\\test_pagespeed_messages.py)",
+      "PowerShell(& \"backend\\\\venv\\\\Scripts\\\\python.exe\" -c \"import sys; sys.path.insert\\(0,'backend'\\); from modules.outreach import TOOL_NOTE_PREFIXES as P; s='Website not yet checked - this data source does not report websites'; print\\('filtered out of email:', any\\(s.startswith\\(p\\) for p in P\\)\\)\")",
+      "PowerShell(.\\\\backend\\\\venv\\\\Scripts\\\\python.exe -m py_compile .\\\\backend\\\\routers\\\\leads.py; echo \"exit=$LASTEXITCODE\")",
+      "PowerShell(echo \"exit=$LASTEXITCODE\")",
+      "PowerShell($root = \"C:\\\\Users\\\\DELL\\\\Documents\\\\MY PROJECT\\\\lead-gen-tool\\\\lead-gen-tool\"; Compress-Archive -Path \"$root\\\\frontend\\\\proposal.html\" -DestinationPath \"$root\\\\_probe.zip\" -Force; echo \"exit=$LASTEXITCODE\")",
+      "PowerShell($s = Get-Content \"C:\\\\Users\\\\DELL\\\\Documents\\\\MY PROJECT\\\\lead-gen-tool\\\\lead-gen-tool\\\\_build_zip.ps1\" -Raw; Invoke-Expression $s)",
+      "PowerShell(.\\\\backend\\\\venv\\\\Scripts\\\\python.exe _verify_run.py)",
+      "PowerShell(.\\\\backend\\\\venv\\\\Scripts\\\\python.exe _test_endpoints.py)",
+      "PowerShell(Set-Location \"C:\\\\Users\\\\DELL\\\\Documents\\\\MY PROJECT\\\\lead-gen-tool\\\\lead-gen-tool\"; Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [System.IO.Compression.ZipFile]::OpenRead\\(\"$PWD\\\\business-name-and-backup.zip\"\\); $z.Entries | ForEach-Object { \"{0}  {1}\" -f $_.Length, $_.FullName }; $z.Dispose\\(\\))",
+      "PowerShell(cd \"C:\\\\Users\\\\DELL\\\\Documents\\\\MY PROJECT\\\\lead-gen-tool\\\\lead-gen-tool\\\\backend\"; .\\\\venv\\\\Scripts\\\\python.exe -m py_compile modules\\\\site_assessment.py modules\\\\site_findings.py modules\\\\scoring.py; Write-Output \"compile: $LASTEXITCODE\")"
+    ]
+  }
+}

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lead Intelligence — Config</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="pulse-dot"></span>
+        <div class="sidebar-brand-text">
+          <span class="mono label-lg" style="font-size:0.6875rem; letter-spacing:0.04em;">LEAD INTEL</span>
+          <span class="mono" style="font-size:0.5625rem; color: var(--text-muted);">DEV-OPS TOOLING</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="index.html">Leads</a>
+        <a href="inspect.html">Inspect</a>
+        <a href="stats.html">Stats</a>
+        <a href="config.html" class="active">Config</a>
+      </nav>
+      <div class="sidebar-footer">
+        AUTOMATION: MANUAL TRIGGER ONLY<br />
+        NO AUTO-SEND — DRAFTS ONLY
+      </div>
+    </aside>
+
+    <div class="main">
+      <div id="configLoading" class="state-panel">
+        <div class="state-icon mono">···</div>
+        <div class="state-title">LOADING CONFIG</div>
+        <div class="state-body">Fetching current settings.</div>
+      </div>
+
+      <div id="configError" class="state-panel hidden">
+        <div class="state-icon mono">!</div>
+        <div class="state-title">COULD NOT LOAD CONFIG</div>
+        <div class="state-body" id="configErrorBody">Is the backend running?</div>
+      </div>
+
+      <form id="configForm" class="config-page hidden">
+        <h1 style="margin:0 0 1rem 0; font-size:1.25rem; font-weight:600; border-bottom:1px solid var(--hairline-subtle); padding-bottom:0.75rem;">Config</h1>
+
+        <!-- 1. Data Sources -->
+        <section class="card config-section">
+          <div class="card-title config-section-title">01 // Data Sources</div>
+
+          <div class="key-row">
+            <div class="key-row-info">
+              <span class="key-name">LocationIQ</span>
+              <span class="key-desc">Finds businesses by industry and city (Google Places replacement — no card required)</span>
+            </div>
+            <span class="status-pill" id="locationiqStatusPill"></span>
+            <div class="key-row-action" id="locationiqKeyAction"></div>
+          </div>
+
+          <div class="key-row">
+            <div class="key-row-info">
+              <span class="key-name">PageSpeed Insights</span>
+              <span class="key-desc">Powers performance scoring, mobile checks and screenshots. Needs a free Google API key — Google's shared keyless quota is almost always exhausted</span>
+            </div>
+            <span class="status-pill" id="pagespeedStatusPill"></span>
+            <div class="key-row-action" id="pagespeedKeyAction"></div>
+          </div>
+
+          <div class="key-row">
+            <div class="key-row-info">
+              <span class="key-name">Hunter.io</span>
+              <span class="key-desc">Powers email discovery</span>
+            </div>
+            <span class="status-pill" id="hunterStatusPill"></span>
+            <div class="key-row-action" id="hunterKeyAction"></div>
+          </div>
+        </section>
+
+        <!-- 2. Outreach Identity -->
+        <section class="card config-section">
+          <div class="card-title config-section-title">02 // Outreach Identity</div>
+          <div class="config-field">
+            <label>Sender Name</label>
+            <input type="text" id="senderName" />
+          </div>
+          <div class="config-field">
+            <label>Your Business Name</label>
+            <input type="text" id="businessName" />
+            <div class="config-note" style="margin-top:0.375rem;">
+              Printed on the audit report and the proposal. Leave blank and those documents show a "[Your Business Name]" placeholder you fill in by hand.
+            </div>
+          </div>
+          <div class="config-field">
+            <label>Physical Mailing Address</label>
+            <textarea id="senderAddress" rows="2"></textarea>
+          </div>
+          <div class="config-field">
+            <label>Unsubscribe URL</label>
+            <input type="text" id="unsubscribeUrl" />
+          </div>
+          <div class="config-field">
+            <label>Contact Email</label>
+            <input type="email" id="contactEmail" placeholder="you@yourdomain.com" />
+          </div>
+          <div class="config-note" id="outreachComplianceNote">
+            Sender Name, Address, and Unsubscribe URL are required for CAN-SPAM (US) / GDPR (NL) compliant email — outreach drafts stay disabled until all three are filled. Contact Email is used on printable audit reports.
+          </div>
+        </section>
+
+        <!-- 3. Scan Behavior -->
+        <section class="card config-section">
+          <div class="card-title config-section-title">03 // Scan Behavior</div>
+          <div class="config-field">
+            <label>Delay Between Requests (seconds)</label>
+            <input type="number" step="0.1" min="0" id="requestDelay" />
+          </div>
+          <div class="config-field">
+            <label>Follow-Up Reminder Threshold (days)</label>
+            <input type="number" step="1" min="1" id="followUpDays" />
+          </div>
+          <div class="config-note">
+            A lead marked "Contacted" with no status change for this many days shows up under the "Needs Follow-Up" filter.
+          </div>
+        </section>
+
+        <!-- 4. How the lead score is calculated -->
+        <section class="card config-section">
+          <div class="card-title config-section-title">04 // How the Lead Score Works</div>
+          <div class="config-note">
+            The score is a <strong>priority score</strong> from 0 to 100, built from Google
+            Lighthouse's own four category scores — performance, accessibility, best practices
+            and SEO. For a business that has a website it is
+            <code>100 &minus; the average</code>, weighting all four equally, so a higher
+            number means more that needs fixing. A business with <strong>no website</strong>
+            scores 100, because there is a whole site to build. Nothing here is hand-tuned,
+            so there are no weights to set.
+          </div>
+          <div class="config-note">
+            The screen also shows how many of those four categories Google actually returned.
+            A score built from one category is weaker evidence than one built from four, and a
+            lead Google could not measure at all is shown as <strong>Not Scored</strong> rather
+            than being given a low number.
+          </div>
+          <div class="config-note">High threshold: 60 / Medium threshold: 30 (fixed in this version).</div>
+        </section>
+
+        <!-- 5. Data Management -->
+        <section class="card config-section">
+          <div class="card-title config-section-title">05 // Data Management</div>
+          <div class="config-data-actions">
+            <a class="btn btn-secondary" id="exportCsvBtn" href="/api/leads/export?format=csv">Export All Leads (CSV)</a>
+            <a class="btn btn-secondary" id="exportJsonBtn" href="/api/leads/export?format=json">Export All Leads (JSON)</a>
+            <button type="button" class="btn btn-destructive" id="clearSuppressionBtn">Clear Suppression List</button>
+          </div>
+
+          <div class="config-data-actions" style="margin-top:1rem;">
+            <button type="button" class="btn btn-secondary" id="backupDbBtn">Back Up Database</button>
+          </div>
+          <div class="config-note" id="backupNote">
+            Copies leads.db into a "backups" folder beside it, keeping the newest 10. Safe to run while the app is open.
+          </div>
+        </section>
+
+        <div class="config-save-bar">
+          <span class="mono" id="lastSavedStrip" style="font-size:0.6875rem; color: var(--text-muted);"></span>
+          <div class="save-actions">
+            <button type="button" class="btn btn-secondary" id="discardBtn">Discard</button>
+            <button type="submit" class="btn btn-primary" id="saveChangesBtn">Save Changes</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/shared.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/config.js"></script>
+</body>
+</html>

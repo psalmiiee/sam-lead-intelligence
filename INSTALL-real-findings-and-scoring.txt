@@ -1,0 +1,252 @@
+REAL WEBSITE FINDINGS + HONEST SCORING
+======================================
+
+WHAT THIS FIXES
+---------------
+You said the assessment "did not detect a real problem" and that the error
+percentage was "always randomly attached and not a real carefully calculated
+error score". You were right on both counts. There were five separate faults.
+
+1. THE SSL CHECK WAS WRONG, AND IT WAS INFLATING YOUR SCORES.
+   It used Windows' own certificate store, which is out of date. On your
+   machine, at the same moment, it reported these as broken:
+
+       rivian.com                  "unable to get local issuer certificate"
+       www.budgens.co.uk           "self-signed certificate"
+       www.hollandandbarrett.com   "unable to get local issuer certificate"
+       www.premier-stores.co.uk    "self-signed certificate"
+       acceptanceinsurance.com     "unable to get local issuer certificate"
+
+   All five have perfectly valid certificates. The tool now uses the certifi
+   bundle (already installed) and all five verify correctly. Six of your leads
+   carried a false "no SSL" finding, and each was inflated by the SSL weight.
+
+2. THE MOBILE CHECK NEVER WORKED.
+   It depended on a Lighthouse audit called "viewport" that the current
+   PageSpeed no longer returns at all. So mobile_friendly was empty for every
+   lead ever scored, and the 20-point mobile weight never once fired. The tool
+   now measures the viewport tag itself, from the page's own HTML, which does
+   work.
+
+3. THREE OF GOOGLE'S FOUR SCORES WERE BEING THROWN AWAY.
+   The tool asked PageSpeed for performance only. Google was already returning
+   accessibility, best practices and SEO in the same response, at no extra
+   cost, and the code discarded them. It now keeps all four.
+
+4. A FAILED CHECK SILENTLY LOWERED THE SCORE.
+   53 of your 64 assessed leads have no PageSpeed result. The old code skipped
+   the performance penalty for those, so an identical site scored differently
+   depending on whether Google's API answered that minute. A lead that could
+   not be measured is now shown as NOT SCORED, never as a low number.
+
+5. TOOL FAILURES WERE STORED AS FINDINGS.
+   "PageSpeed Insights check failed or timed out" sat in the same list as real
+   problems. It now goes into its own field, so "I couldn't check" is visibly
+   different from "I found a problem".
+
+
+HOW THE SCORE IS CALCULATED NOW
+-------------------------------
+It is a PRIORITY score, 0 to 100, and every point is traceable:
+
+  * Business HAS a website:
+        score = 100 - (average of whatever Google actually returned)
+
+    Example: when I asked Google about one of your leads (Sheringham Mobility),
+    the single response contained all four:
+        performance 61, accessibility 96, best practices 96, SEO 100
+        average 88  ->  score 12
+
+    Your database only ever stored the first of those (61), because the old
+    code threw the other three away. So that lead currently scores 39, from one
+    category. Click Re-run Assessment on it and it will score 12, from four.
+
+  * Business has NO website: score 100, because there is a whole site to build.
+
+  * Google returned nothing: NOT SCORED. Never 0, never a guess.
+
+Right now only one of the four scores exists for almost every lead you have.
+That is not a limitation of the new scoring — it is the old code having
+discarded three of them. Re-running an assessment fills all four in.
+
+The lead page also shows "Categories measured: N of 4", because a score built
+from one category is much weaker evidence than one built from four. That is
+shown next to the number rather than hidden inside it.
+
+There are no weights to tune any more, so the four weight boxes are gone from
+the Config screen and replaced with an explanation.
+
+
+WHAT IT NOW DETECTS THAT IT DIDN'T BEFORE
+-----------------------------------------
+Real, checkable problems, each with Google's own count where it supplies one:
+
+  page errors            the page returns an error instead of loading
+  JavaScript errors      scripts throw errors while the page loads
+  not served over HTTPS  part of the page is unencrypted
+  no SSL certificate     expired, wrong name, or untrusted
+  no mobile viewport     phones show a shrunken desktop page
+  slow LCP               Largest Contentful Paint over 2.5 s (value quoted)
+  layout shift           Cumulative Layout Shift over 0.1
+  blocking time          Total Blocking Time over 2 s
+  accessibility          images without alt text, unreadable links, low
+                         contrast, no declared page language
+  SEO                    no page title, no meta description, vague link text,
+                         links Google cannot follow
+
+Each finding carries a stable id, so the recommended-fix list is chosen by id
+rather than by searching the English wording (which used to break silently
+whenever a message was reworded).
+
+
+BEFORE YOU START — IMPORTANT
+----------------------------
+Your database is missing 11 columns that the code on disk already expects.
+This is not caused by this update; it was already the case. I checked your
+leads.db read-only and the current code cannot read it:
+
+    no such column: leads.accessibility_score
+
+Missing: accessibility_score, best_practices_score, seo_score, score_coverage,
+has_viewport, assessment_findings, assessment_tool_notes (this update) and
+deal_outcome, deal_outcome_at, deal_value, deal_currency (the win/lost
+feature, whose migration was never run).
+
+So the app will not load leads until BOTH migrations below are run. Step 4
+covers it. Nothing is lost either way — the columns are only added.
+
+
+INSTALL
+-------
+1. STOP THE SERVER.
+   In the PowerShell window running it, press Ctrl+C.
+
+2. BACK UP YOUR DATABASE FIRST.
+   In PowerShell:
+
+       cd "C:\Users\DELL\Documents\MY PROJECT\lead-gen-tool\lead-gen-tool\backend"
+       Copy-Item leads.db "leads-backup-$(Get-Date -Format yyyyMMdd-HHmmss).db"
+
+   (You can also use the "Back up database" button on the Config screen
+   before stopping, if you prefer.)
+
+3. EXTRACT THE ZIP INTO THE PROJECT ROOT.
+   Right-click real-findings-and-scoring.zip -> Extract All.
+   Set the destination to:
+
+       C:\Users\DELL\Documents\MY PROJECT\lead-gen-tool\lead-gen-tool
+
+   Choose "Replace the files in the destination" when asked.
+   The zip contains 20 files in their correct folders; it does not contain
+   your database, so nothing of yours is overwritten.
+
+4. RUN BOTH MIGRATIONS, IN THIS ORDER.
+   In the same PowerShell window:
+
+       cd "C:\Users\DELL\Documents\MY PROJECT\lead-gen-tool\lead-gen-tool\backend"
+       .\venv\Scripts\python.exe migrate_add_deal_outcome.py
+       .\venv\Scripts\python.exe migrate_add_site_findings.py
+
+   Each prints one line per column it adds. Both are safe to run twice — a
+   column that already exists is skipped, not an error.
+
+5. CORRECT THE FALSE SSL FINDINGS ALREADY IN YOUR DATABASE.
+   The code fix only affects NEW assessments. Your stored rows still hold the
+   old, wrong verdicts. This script re-checks SSL live and shows you what it
+   would change, WITHOUT changing anything:
+
+       .\venv\Scripts\python.exe recheck_ssl_findings.py
+
+   Read the list. It will show, per lead, the stored value, the live value and
+   the score before and after. It also moves the old "PageSpeed check failed"
+   strings out of the findings list into the tool-notes field, and recalculates
+   every score that was produced by the old weights.
+
+   If the list looks right, apply it:
+
+       .\venv\Scripts\python.exe recheck_ssl_findings.py --apply
+
+   It only changes a lead where the live check DISAGREES with what is stored.
+   A site whose certificate genuinely cannot be verified is left alone rather
+   than "corrected" on a guess.
+
+6. START THE SERVER AGAIN, the same way you normally do.
+
+7. HARD-REFRESH THE BROWSER: Ctrl+Shift+R.
+   The JavaScript changed, and a cached copy would run the old logic.
+
+
+WHAT TO EXPECT AFTERWARDS
+-------------------------
+* Many leads will now show NOT SCORED instead of a number. That is correct:
+  53 of your 64 assessed leads have no PageSpeed result, so there is nothing
+  to measure. They will get a score when PageSpeed succeeds for them.
+
+* Scores will move, some a lot. Rivian goes 40 -> 66 (its performance score is
+  34, and it was the only category measured). Budgens goes 15 -> 28. Sheringham
+  Mobility goes 0 -> 39 — it was showing 0 despite a performance score of 61,
+  which is exactly the kind of number you were right to distrust. These are not
+  new errors; the old numbers were built from weights, the new ones from
+  Google's measurements.
+
+* Leads with no website now score 100. That is the strongest opportunity the
+  tool can find, and the lead page says so in words rather than implying the
+  site has 100% errors.
+
+* Re-run Assessment on the leads you care about. That is what produces the new
+  findings, the four category scores and the screenshot. The repair script
+  fixes the SSL data but does not re-run PageSpeed.
+
+
+HONEST LIMITS
+-------------
+* Google's category scores are lab measurements of the MOBILE page. They are
+  not field data from real visitors.
+* A finding means "Google's test observed this", not "every visitor
+  experiences this". The report wording says so.
+* Mobile-friendliness can no longer be measured the way it used to. The tool
+  now checks the viewport tag from the page's own HTML, which is a real check,
+  but it is not the same as Lighthouse's old audit. It no longer pretends
+  otherwise.
+* The repair script does not re-run PageSpeed, so leads it touches keep their
+  existing category scores. Only a fresh Re-run Assessment measures the site
+  again.
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+The app will not start, or leads fail to load:
+    You almost certainly missed step 4. Run both migrations, then restart.
+
+A lead shows "Not scored" and you expected a number:
+    PageSpeed did not return scores for that site. Click Re-run Assessment.
+    If it still fails, the message under the assessment says why (Google could
+    not load the site, quota exhausted, key rejected, and so on).
+
+You want the old database back:
+    Stop the server, delete leads.db, and rename the backup you made in step 2
+    back to leads.db. Then restart.
+
+
+FILES IN THIS ZIP (20)
+----------------------
+backend/modules/site_assessment.py     SSL fix, four categories, findings
+backend/modules/site_findings.py       NEW - turns audits into real findings
+backend/modules/scoring.py             rewritten on Google's own numbers
+backend/db/models.py                   7 new columns
+backend/schemas.py                     new fields in the API
+backend/routers/leads.py               stores the new fields
+backend/create_test_lead.py            updated to the new scoring call
+backend/migrate_add_site_findings.py   NEW - adds the 7 columns
+backend/recheck_ssl_findings.py        NEW - repairs the stored false data
+backend/requirements.txt               certifi listed explicitly
+backend/test_pagespeed_messages.py     updated for the new result shape
+backend/test_site_findings.py          NEW - 25 checks on findings + scoring
+frontend/js/fixes.js                   fixes chosen by finding id, not wording
+frontend/js/lead-detail.js             four scores, findings, tool notes
+frontend/js/report.js                  prospect report, "Not Measured" badges
+frontend/js/dashboard.js               new issue chips
+frontend/js/config.js                  weight inputs removed
+frontend/config.html                   weights replaced with an explanation
+frontend/css/styles.css                two appended style blocks
+tests/test_fixes.js                    NEW - 84 checks on the fix logic

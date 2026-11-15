@@ -1,0 +1,64 @@
+LEAD INTEL - three features (search links, proposal page, Confirm: no website)
+=============================================================================
+
+The zip contains 7 files, laid out exactly like your project folder:
+
+  frontend\lead-detail.html
+  frontend\proposal.html
+  frontend\js\lead-detail.js
+  frontend\js\lead-links.js
+  frontend\js\proposal-template.js
+  frontend\js\proposal-page.js
+  frontend\css\proposal.css
+
+HOW TO INSTALL
+--------------
+1. Close the browser tab that shows the tool.
+2. Stop the server: in the PowerShell window running uvicorn, press Ctrl+C.
+3. In File Explorer, open your project folder (the one that contains
+   "backend" and "frontend").
+4. Right-click the zip  lead-detail-3-features.zip  and choose
+   "Extract All...".
+5. In the box, type your project folder path (the same folder you opened in
+   step 3) and click Extract. Choose "Yes" when Windows asks to replace files.
+   Only those 7 files are touched; nothing else in your project changes.
+6. Start the server again:
+       cd backend
+       venv\Scripts\activate
+       uvicorn main:app --reload
+7. Open http://127.0.0.1:8000 and press Ctrl+Shift+R once (hard refresh).
+
+NO MIGRATION AND NO DATABASE CHANGE.
+Nothing needs to be run before restarting, and your leads.db is not touched.
+
+WHAT YOU SHOULD SEE
+-------------------
+On a lead's page (lead-detail.html):
+
+  - A "Verify" row in the Registered Entity card with two links:
+      "Search the web for their website"  and  "Search Google Maps".
+  - "Create Proposal" next to "View Audit Report" - it appears ONLY when the
+    lead's website status is "confirmed: no website".
+  - A "Confirm: no website" button.
+  - If the Website field is empty, "Re-run Assessment" will refuse and tell
+    you to use the search links or the Confirm button. That is on purpose:
+    a blank field is no longer how "no website" gets recorded.
+
+On the proposal page (proposal.html?id=...):
+
+  - It fills itself in from the lead.
+  - It refuses to make a proposal for a lead that has not been checked, or
+    that still has a website - because telling someone they have no website
+    when they might have one would be a false claim.
+
+Note: no new stylesheet needs to be pasted anywhere. proposal.css ships
+with the zip and is used only by the new proposal page.
+
+WHAT I COULD NOT CHECK
+----------------------
+Node.js is not installed on this computer, so I could not run "node -c" or
+the two automated JavaScript test files here. What I did check: every file
+is present and byte-for-byte the version in your project, every element id
+used by lead-detail.js (39) and proposal-page.js (11) exists in its page,
+and the script load order is correct (js/lead-links.js loads before
+js/lead-detail.js). Your own check in the browser is still worth doing.

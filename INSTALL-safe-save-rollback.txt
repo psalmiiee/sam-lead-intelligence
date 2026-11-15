@@ -1,0 +1,67 @@
+SAFE SAVE (ROLLBACK)
+====================
+
+What this changes
+-----------------
+When the app saves something and the write fails, it now undoes the whole
+save instead of leaving part of it behind. Applies to:
+
+  - a website check (Re-run Assessment): score, issue list, screenshot and
+    any email found all save together, or not at all. A failure leaves the
+    previous result intact rather than a new score beside an old screenshot.
+  - a scan: either every new lead is saved or none is. Since a business only
+    counts as "already seen" once it is in the database, the next scan just
+    finds them again - nothing is lost and nothing is duplicated.
+  - bulk status changes, delete / restore / permanent delete, suppression,
+    outreach drafts, decision-maker edits, and Config saves.
+
+If a save fails you now get a plain message: "Could not save X. Nothing was
+changed, so your existing data is intact - try again." Before, you could get
+an unreadable error, or a lead with a new score next to its old screenshot.
+
+This does NOT change anything that already worked. It adds no columns and
+needs no migration.
+
+Honest limit: for a scan, the duplicate check only counts businesses already
+in the database. If the server is killed outright (power cut, task manager)
+while it is still working its way through a list, the leads it had queued up
+but not yet written are not saved. Nothing is corrupted; the next scan simply
+finds those businesses again.
+
+
+Files in this zip (4)
+---------------------
+backend\db\database.py        replaces yours
+backend\db\config_service.py  replaces yours
+backend\routers\leads.py      replaces yours
+backend\routers\config.py     replaces yours
+
+
+Install steps
+-------------
+1. Stop the server (Ctrl+C in its window), if it is running.
+2. Keep a backup first - the Config screen's "Back Up Database" button, or
+   just copy leads.db somewhere safe.
+3. Copy safe-save-rollback.zip into the folder
+       lead-gen-tool\lead-gen-tool
+   Right-click > Extract All into that same folder, and say YES to replacing
+   the existing files. Check all 4 were overwritten.
+4. No migration to run.
+5. Restart the server:
+
+   .\start.ps1
+
+That is all. Everything should look and behave exactly as before; the only
+difference appears when something fails to save.
+
+
+If you already installed business-name-and-backup.zip
+-----------------------------------------------------
+Both zips touch backend\routers\config.py. Install them in this order so the
+newest one wins:
+
+   1. business-name-and-backup.zip   (if you have not installed it yet)
+   2. safe-save-rollback.zip
+
+If you installed them in the other order, just re-extract
+business-name-and-backup.zip first and this one second.

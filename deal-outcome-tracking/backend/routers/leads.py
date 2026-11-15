@@ -1,0 +1,684 @@
+from datetime import datetime, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy.orm import Session
+
+from db.config_service import get_app_settings
+from db.database import commit_or_rollback, get_db
+from db.models import DecisionMaker, DealOutcome, Lead, LeadActivity, LeadStatus, SuppressionEntry
+from modules import discovery, enrichment, outreach, scoring, site_assessment
+from modules.discovery import DiscoveryNotConfigured, DiscoveryRequestFailed
+from modules.enrichment import EnrichmentFailed, EnrichmentNotConfigured
+from modules.outreach import OutreachComplianceNotConfigured
+from modules.screenshots import decode_data_uri
+from modules.urls import normalize_website_url
+from schemas import ActivityOut, BulkLeadIds, BulkStatusUpdate, DecisionMakerUpdate, DiscoverRequest, LeadOut, LeadUpdate
+
+
+def _log_activity(db: Session, lead_id: int, event_type: str, description: str):
+    """
+    Writes one real activity entry. Called at the exact point each event
+    happens — never inferred or backfilled. Does NOT commit; callers batch
+    this into their own commit so one failed activity write can't leave a
+    lead half-updated.
+    """
+    db.add(LeadActivity(lead_id=lead_id, event_type=event_type, description=description))
+
+router = APIRouter(prefix="/api/leads", tags=["leads"])
+
+SORT_OPTIONS = {
+    "date_desc": lambda: Lead.created_at.desc(),
+    "date_asc": lambda: Lead.created_at.asc(),
+    "score_desc": lambda: Lead.lead_score.desc().nullslast(),
+    "score_asc": lambda: Lead.lead_score.asc().nullsfirst(),
+    "name_asc": lambda: Lead.company_name.asc(),
+    "name_desc": lambda: Lead.company_name.desc(),
+}
+
+# Maps an issue-type filter value to the real CONFIRMED-finding condition
+# it represents. Deliberately checks for False specifically (never None/
+# "not checked") — see the has_website three-state model elsewhere in this
+# codebase for why that distinction matters.
+ISSUE_FILTERS = {
+    "no_website": lambda: Lead.has_website.is_(False),
+    "no_ssl": lambda: Lead.has_ssl.is_(False),
+    "mobile_fail": lambda: Lead.mobile_friendly.is_(False),
+    "low_performance": lambda: (Lead.performance_score.isnot(None)) & (Lead.performance_score < 50),
+}
+
+
+@router.get("", response_model=list[LeadOut])
+def list_leads(
+    country: str | None = None,
+    industry: str | None = None,
+    min_score: int | None = None,
+    status: str | None = None,
+    issue: str | None = None,
+    sort: str = "score_desc",
+    include_deleted: bool = False,
+    db: Session = Depends(get_db),
+):
+    query = db.query(Lead)
+
+    # Soft-deleted leads are hidden from the normal Leads panel by default —
+    # they only show up via GET /api/leads/deleted (Recently Deleted).
+    if not include_deleted:
+        query = query.filter(Lead.deleted_at.is_(None))
+
+    if country:
+        query = query.filter(Lead.country == country.upper())
+    if industry:
+        query = query.filter(Lead.industry == industry)
+    if min_score is not None:
+        query = query.filter(Lead.lead_score >= min_score)
+    if status:
+        query = query.filter(Lead.status == status)
+    if issue == "needs_followup":
+        # Handled separately from ISSUE_FILTERS — this is the one filter
+        # that depends on a live Config setting (the reminder threshold),
+        # not a fixed condition, so it needs a DB read the lambda dict
+        # pattern above can't express.
+        app_settings = get_app_settings(db)
+        cutoff = datetime.utcnow() - timedelta(days=app_settings.follow_up_reminder_days)
+        query = query.filter(Lead.status == "Contacted", Lead.status_changed_at < cutoff)
+    elif issue:
+        condition = ISSUE_FILTERS.get(issue)
+        if condition is None:
+            raise HTTPException(status_code=400, detail=f"Unknown issue filter: {issue!r}")
+        query = query.filter(condition())
+
+    order_fn = SORT_OPTIONS.get(sort)
+    if order_fn is None:
+        raise HTTPException(status_code=400, detail=f"Unknown sort option: {sort!r}")
+
+    return query.order_by(order_fn()).all()
+
+
+@router.get("/deleted", response_model=list[LeadOut])
+def list_deleted_leads(db: Session = Depends(get_db)):
+    """
+    Recently Deleted — soft-deleted leads only, newest-deleted first.
+    Registered BEFORE /{lead_id} deliberately: a literal path like this one
+    would otherwise be swallowed by the dynamic /{lead_id} route matching
+    "deleted" as if it were an id. Same class of bug as the earlier
+    /export-vs-/{lead_id} collision — see main.py's router-order comment.
+    """
+    return (
+        db.query(Lead)
+        .filter(Lead.deleted_at.isnot(None))
+        .order_by(Lead.deleted_at.desc())
+        .all()
+    )
+
+
+@router.post("/bulk-delete")
+def bulk_delete_leads(payload: BulkLeadIds, db: Session = Depends(get_db)):
+    now = datetime.utcnow()
+    count = (
+        db.query(Lead)
+        .filter(Lead.id.in_(payload.lead_ids), Lead.deleted_at.is_(None))
+        .update({Lead.deleted_at: now}, synchronize_session=False)
+    )
+    commit_or_rollback(db, "the deletion")
+    return {"deleted": count}
+
+
+@router.post("/bulk-status")
+def bulk_update_status(payload: BulkStatusUpdate, db: Session = Depends(get_db)):
+    valid_statuses = {s.value for s in LeadStatus}
+    if payload.status not in valid_statuses:
+        raise HTTPException(status_code=400, detail=f"Invalid status: {payload.status!r}")
+
+    # Loaded individually (not a single bulk UPDATE) so each lead that
+    # actually changes gets a real activity-log entry and an accurate
+    # status_changed_at — a raw bulk UPDATE can't do either of those.
+    leads = db.query(Lead).filter(Lead.id.in_(payload.lead_ids), Lead.deleted_at.is_(None)).all()
+    now = datetime.utcnow()
+    changed = 0
+    for lead in leads:
+        old_status = lead.status.value if hasattr(lead.status, "value") else lead.status
+        if old_status == payload.status:
+            continue
+        _log_activity(db, lead.id, "status_change", f"Status changed from {old_status} to {payload.status} (bulk)")
+        lead.status = payload.status
+        lead.status_changed_at = now
+        lead.updated_at = now
+        changed += 1
+
+    # Every lead in the selection commits together: either the whole bulk
+    # change lands or none of it does, so a failure can't leave half the
+    # selection updated.
+    commit_or_rollback(db, "the new status")
+    return {"updated": changed}
+
+
+@router.get("/{lead_id}/screenshot")
+def get_lead_screenshot(lead_id: int, db: Session = Depends(get_db)):
+    """
+    Serves the stored mobile-viewport screenshot as a real image, so the
+    frontend can use a plain <img src>. Kept out of LeadOut on purpose —
+    embedding ~tens of KB of base64 per lead in every list response would
+    bloat the Leads panel for no reason.
+    """
+    lead = db.query(Lead).get(lead_id)
+    if not lead or not lead.has_screenshot or not lead.website_screenshot:
+        raise HTTPException(status_code=404, detail="No screenshot for this lead")
+    try:
+        raw, media_type = decode_data_uri(lead.website_screenshot)
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail=f"Stored screenshot is unreadable: {exc}") from exc
+    return Response(content=raw, media_type=media_type)
+
+
+@router.get("/{lead_id}/activity", response_model=list[ActivityOut])
+def get_lead_activity(lead_id: int, db: Session = Depends(get_db)):
+    """
+    Real, append-only history — status changes, outreach drafts generated,
+    reassessments, suppress/restore. Every entry here was written at the
+    exact point that event happened (see _log_activity's call sites
+    throughout this file); nothing is inferred or backfilled.
+    """
+    lead = db.query(Lead).get(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    return (
+        db.query(LeadActivity)
+        .filter(LeadActivity.lead_id == lead_id)
+        .order_by(LeadActivity.created_at.desc())
+        .all()
+    )
+
+
+@router.get("/{lead_id}", response_model=LeadOut)
+def get_lead(lead_id: int, db: Session = Depends(get_db)):
+    lead = db.query(Lead).get(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    return lead
+
+
+@router.patch("/{lead_id}", response_model=LeadOut)
+def update_lead(lead_id: int, payload: LeadUpdate, db: Session = Depends(get_db)):
+    lead = db.query(Lead).get(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+
+    updates = payload.model_dump(exclude_unset=True)
+
+    # A typed-in website gets cleaned up ("example.com" -> "https://example.com")
+    # or refused outright — never saved as something the checks can't use.
+    if updates.get("website_url"):
+        cleaned = normalize_website_url(updates["website_url"])
+        if cleaned is None:
+            raise HTTPException(
+                status_code=400,
+                detail="That doesn't look like a valid website address (try example.com or https://example.com).",
+            )
+        updates["website_url"] = cleaned
+
+    if "status" in updates and updates["status"] != lead.status:
+        old_status = lead.status.value if hasattr(lead.status, "value") else lead.status
+        _log_activity(
+            db, lead_id, "status_change", f"Status changed from {old_status} to {updates['status']}"
+        )
+        lead.status_changed_at = datetime.utcnow()
+
+    # --- Outcome tracking -------------------------------------------------
+    # deal_outcome is a real Enum column, so an unknown string would raise a
+    # database-level LookupError and surface as a 500. Validated here first
+    # so the user gets a message they can act on instead.
+    if "deal_outcome" in updates:
+        new_outcome = updates["deal_outcome"]
+        old_outcome = lead.deal_outcome.value if hasattr(lead.deal_outcome, "value") else lead.deal_outcome
+        valid_outcomes = {o.value for o in DealOutcome}
+        if new_outcome is None:
+            if old_outcome is not None:
+                _log_activity(
+                    db, lead_id, "outcome_change", f"Outcome cleared (was {old_outcome})"
+                )
+                lead.deal_outcome_at = None
+            # deal_value/currency are NOT cleared here. Clearing an outcome
+            # by mistake should not silently delete a figure the user typed.
+        elif new_outcome not in valid_outcomes:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unknown outcome {new_outcome!r}. Use one of: {', '.join(sorted(valid_outcomes))}.",
+            )
+        elif new_outcome != old_outcome:
+            _log_activity(
+                db,
+                lead_id,
+                "outcome_change",
+                f"Outcome changed from {old_outcome or 'not recorded'} to {new_outcome}",
+            )
+            lead.deal_outcome_at = datetime.utcnow()
+
+    if "deal_value" in updates:
+        value = updates["deal_value"]
+        if value is not None:
+            if value < 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Deal value can't be negative.",
+                )
+            if value != int(value) and round(value, 2) != value:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Deal value can't have more than 2 decimal places.",
+                )
+        old_value = lead.deal_value
+        if value != old_value:
+            _log_activity(
+                db,
+                lead_id,
+                "deal_value_change",
+                f"Deal value changed from {old_value if old_value is not None else 'not set'} "
+                f"to {value if value is not None else 'not set'}",
+            )
+
+    if "deal_currency" in updates:
+        currency = updates["deal_currency"]
+        if currency is not None:
+            # Stored upper-case, which is what every ISO 4217 code is, so
+            # "eur" and "EUR" are never counted as two different currencies
+            # in the per-currency totals. Not validated against a currency
+            # list on purpose: the user sells in 8 countries and a rigid
+            # list would block a legitimate code before it could be added.
+            cleaned = str(currency).strip().upper()
+            if not cleaned:
+                cleaned = None
+            elif len(cleaned) > 3 or not cleaned.isalpha():
+                raise HTTPException(
+                    status_code=400,
+                    detail="Use a 3-letter currency code, e.g. EUR, USD, GBP, CHF, AED, AUD.",
+                )
+            updates["deal_currency"] = cleaned
+            old_currency = lead.deal_currency
+            if cleaned != old_currency:
+                _log_activity(
+                    db,
+                    lead_id,
+                    "deal_value_change",
+                    f"Deal currency changed from {old_currency or 'not set'} to {cleaned or 'not set'}",
+                )
+
+    for field, value in updates.items():
+        setattr(lead, field, value)
+    lead.updated_at = datetime.utcnow()
+    commit_or_rollback(db, "your changes to this lead")
+    db.refresh(lead)
+    return lead
+
+
+@router.delete("/{lead_id}", response_model=LeadOut)
+def delete_lead(lead_id: int, db: Session = Depends(get_db)):
+    """Soft delete — sends the lead to Recently Deleted. Reversible via /restore."""
+    lead = db.query(Lead).get(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    lead.deleted_at = datetime.utcnow()
+    commit_or_rollback(db, "the deletion")
+    db.refresh(lead)
+    return lead
+
+
+@router.post("/{lead_id}/restore", response_model=LeadOut)
+def restore_lead(lead_id: int, db: Session = Depends(get_db)):
+    """Undo — clears deleted_at, lead reappears in the normal Leads panel."""
+    lead = db.query(Lead).get(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    lead.deleted_at = None
+    _log_activity(db, lead_id, "restored", "Restored from Recently Deleted")
+    commit_or_rollback(db, "the restore")
+    db.refresh(lead)
+    return lead
+
+
+@router.delete("/{lead_id}/permanent")
+def permanently_delete_lead(lead_id: int, db: Session = Depends(get_db)):
+    """
+    Actually removes the row (and its decision-makers, via the model's
+    cascade). No undo past this point — the frontend must confirm this
+    explicitly before calling it.
+    """
+    lead = db.query(Lead).get(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    db.delete(lead)
+    commit_or_rollback(db, "the permanent deletion")
+    return {"permanently_deleted": lead_id}
+
+
+@router.patch("/{lead_id}/decision-makers/{dm_id}", response_model=LeadOut)
+def update_decision_maker(lead_id: int, dm_id: int, payload: DecisionMakerUpdate, db: Session = Depends(get_db)):
+    dm = db.query(DecisionMaker).filter(DecisionMaker.id == dm_id, DecisionMaker.lead_id == lead_id).first()
+    if not dm:
+        raise HTTPException(status_code=404, detail="Decision-maker not found on this lead")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(dm, field, value)
+    commit_or_rollback(db, "the decision-maker details")
+    lead = db.query(Lead).get(lead_id)
+    return lead
+
+
+@router.post("/{lead_id}/suppress", response_model=LeadOut)
+def suppress_lead(lead_id: int, db: Session = Depends(get_db)):
+    lead = db.query(Lead).get(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    lead.suppressed = True
+    lead.status = LeadStatus.NOT_INTERESTED
+    lead.status_changed_at = datetime.utcnow()
+    for dm in lead.decision_makers:
+        if dm.email:
+            db.add(SuppressionEntry(email=dm.email, reason="Manually suppressed from lead detail"))
+    _log_activity(db, lead_id, "suppressed", "Lead suppressed and added to do-not-contact list")
+    # The suppression entries and the lead's own flag belong to the same
+    # decision — never save one without the other.
+    commit_or_rollback(db, "the suppression")
+    db.refresh(lead)
+    return lead
+
+
+@router.post("/{lead_id}/draft-outreach", response_model=LeadOut)
+def draft_outreach(lead_id: int, db: Session = Depends(get_db)):
+    lead = db.query(Lead).get(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    if lead.suppressed:
+        raise HTTPException(status_code=409, detail="Lead is suppressed — refusing to draft outreach.")
+    if lead.has_website is None:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "This lead's website hasn't been checked yet, so there's nothing true to say about it. "
+                "Click Re-run Assessment first (leave the website blank to confirm there isn't one)."
+            ),
+        )
+
+    app_settings = get_app_settings(db)
+
+    first_name = None
+    if lead.decision_makers and lead.decision_makers[0].name:
+        first_name = lead.decision_makers[0].name.split(" ")[0]
+
+    try:
+        draft = outreach.draft_outreach_email(
+            company_name=lead.company_name,
+            contact_first_name=first_name,
+            has_website=lead.has_website,
+            assessment_issues=lead.assessment_issues,
+            sender_name=app_settings.sender_name,
+            sender_physical_address=app_settings.sender_physical_address,
+            unsubscribe_base_url=app_settings.unsubscribe_base_url,
+        )
+    except OutreachComplianceNotConfigured as exc:
+        raise HTTPException(status_code=412, detail=str(exc)) from exc
+
+    lead.outreach_email_subject = draft["subject"]
+    lead.outreach_email_body = draft["body"]
+    _log_activity(db, lead_id, "outreach_drafted", f"Outreach draft generated: \"{draft['subject']}\"")
+    commit_or_rollback(db, "the outreach draft")
+    db.refresh(lead)
+    return lead
+
+
+@router.post("/{lead_id}/reassess", response_model=LeadOut)
+async def reassess_lead(lead_id: int, db: Session = Depends(get_db)):
+    """
+    Runs a REAL website check against lead.website_url as it currently
+    stands, and scores accordingly. This is the only path that ever sets
+    has_website to True or False (a confirmed state) for a LocationIQ lead —
+    discovery itself leaves it as None ("not checked") since LocationIQ
+    doesn't report websites at all.
+
+    Calling this with website_url left blank IS the deliberate "confirm
+    this business genuinely has no website" action — assess_website(None)
+    correctly returns has_website=False for that case, which is now a real
+    human confirmation, not an automatic guess.
+    """
+    lead = db.query(Lead).get(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+
+    app_settings = get_app_settings(db)
+
+    # Addresses saved before this cleanup existed (e.g. a bare "example.com")
+    # are normalised here too, and the clean version is what gets stored.
+    if lead.website_url:
+        cleaned = normalize_website_url(lead.website_url)
+        if cleaned is None:
+            raise HTTPException(
+                status_code=400,
+                detail="The saved website address isn't valid. Fix it above and try again.",
+            )
+        lead.website_url = cleaned
+
+    assessment = await site_assessment.assess_website(
+        lead.website_url,
+        pagespeed_api_key=app_settings.pagespeed_api_key,
+        request_delay=app_settings.request_delay_seconds,
+    )
+    score, tier, factors = scoring.score_lead(
+        has_website=assessment["has_website"],
+        performance_score=assessment["performance_score"],
+        mobile_friendly=assessment["mobile_friendly"],
+        has_ssl=assessment["has_ssl"],
+        weight_no_website=app_settings.score_no_website,
+        weight_low_performance=app_settings.score_low_performance,
+        weight_mobile_fail=app_settings.score_mobile_fail,
+        weight_no_ssl=app_settings.score_no_ssl,
+    )
+
+    lead.has_website = assessment["has_website"]
+    lead.performance_score = assessment["performance_score"]
+    lead.mobile_friendly = assessment["mobile_friendly"]
+    lead.has_ssl = assessment["has_ssl"]
+    lead.assessment_issues = assessment["assessment_issues"]
+    lead.assessed_at = datetime.utcnow()
+    # Overwritten together with every other assessment field, so the stored
+    # screenshot always belongs to the latest assessment (and is cleared if
+    # this run produced none, rather than leaving a stale image behind).
+    lead.website_screenshot = assessment.get("website_screenshot")
+    lead.has_screenshot = bool(assessment.get("website_screenshot"))
+    lead.lead_score = score
+    lead.lead_score_tier = tier
+    lead.score_factors = factors
+
+    if assessment["has_website"]:
+        _log_activity(
+            db, lead_id, "reassessed", f"Reassessed — score {score} ({tier}), website confirmed"
+        )
+    else:
+        _log_activity(db, lead_id, "reassessed", "Reassessed — confirmed no website")
+
+    # LocationIQ never gave us a domain to search at discovery time, so
+    # Hunter enrichment never got a chance to run then. Now that a real
+    # website_url may finally be known, give it a real shot here — but
+    # only if no decision-maker email is already on file, so this never
+    # overwrites something you've already filled in by hand.
+    existing_email = any(dm.email for dm in lead.decision_makers)
+    if lead.website_url and not existing_email:
+        try:
+            found_emails = await enrichment.find_company_emails(
+                lead.website_url,
+                hunter_api_key=app_settings.hunter_api_key,
+                request_delay=app_settings.request_delay_seconds,
+            )
+        except EnrichmentNotConfigured:
+            found_emails = []
+        except EnrichmentFailed as exc:
+            # The assessment itself succeeded — only the email lookup didn't.
+            # It is recorded on the lead's timeline so the user can tell "no
+            # email found" from "the lookup failed", instead of the failure
+            # vanishing. The note is a tool note, filtered out of outreach.
+            found_emails = []
+            _log_activity(db, lead_id, "enrichment_failed", f"Email lookup failed — {exc}")
+        if found_emails:
+            best = found_emails[0]
+            target_dm = lead.decision_makers[0] if lead.decision_makers else DecisionMaker(lead_id=lead.id)
+            target_dm.email = best["email"]
+            target_dm.email_verified = best["verified"]
+            if best.get("first_name") or best.get("last_name"):
+                target_dm.name = f"{best.get('first_name', '')} {best.get('last_name', '')}".strip()
+            if best.get("position"):
+                target_dm.title = best["position"]
+            if target_dm not in lead.decision_makers:
+                lead.decision_makers.append(target_dm)
+
+    # The whole assessment is saved as one unit. If any of it fails to write,
+    # the lead keeps the results of its previous check rather than ending up
+    # with a new score next to an old screenshot and an old issue list.
+    commit_or_rollback(db, "this assessment")
+    db.refresh(lead)
+    return lead
+
+
+@router.post("/discover", response_model=list[LeadOut])
+async def discover_leads(payload: DiscoverRequest, db: Session = Depends(get_db)):
+    app_settings = get_app_settings(db)
+
+    try:
+        raw_results = await discovery.discover_businesses(
+            industry=payload.industry,
+            city=payload.city,
+            country=payload.country,
+            api_key=app_settings.locationiq_api_key,
+            request_delay=app_settings.request_delay_seconds,
+            max_results=payload.max_results,
+        )
+    except DiscoveryNotConfigured as exc:
+        raise HTTPException(status_code=412, detail=str(exc)) from exc
+    except DiscoveryRequestFailed as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    created: list[Lead] = []
+    for item in raw_results:
+        existing = None
+        if item.get("google_place_id"):
+            # Deliberately NOT filtering out soft-deleted leads here: if you
+            # deleted a business and rescan, you don't want it silently
+            # re-added, and the unique constraint on google_place_id would
+            # reject the duplicate insert anyway. A soft-deleted lead still
+            # counts as "already seen" for discovery purposes.
+            existing = db.query(Lead).filter(Lead.google_place_id == item["google_place_id"]).first()
+        if existing:
+            continue
+
+        # LocationIQ's Nearby search itself never reports a website, but the
+        # Lookup enrichment pass (see modules/discovery.py) sometimes finds
+        # a real one via OpenStreetMap's extratags. When it does, that's
+        # genuine confirmed data — run the real assessment immediately,
+        # same as a manual Re-run Assessment would. When it doesn't,
+        # has_website stays honestly None ("not yet checked") rather than
+        # defaulting to False, which would falsely claim confirmed absence.
+        discovered_website = item.get("website_url")
+        if discovered_website:
+            assessment = await site_assessment.assess_website(
+                discovered_website,
+                pagespeed_api_key=app_settings.pagespeed_api_key,
+                request_delay=app_settings.request_delay_seconds,
+            )
+            score, tier, factors = scoring.score_lead(
+                has_website=assessment["has_website"],
+                performance_score=assessment["performance_score"],
+                mobile_friendly=assessment["mobile_friendly"],
+                has_ssl=assessment["has_ssl"],
+                weight_no_website=app_settings.score_no_website,
+                weight_low_performance=app_settings.score_low_performance,
+                weight_mobile_fail=app_settings.score_mobile_fail,
+                weight_no_ssl=app_settings.score_no_ssl,
+            )
+            lead = Lead(
+                company_name=item["company_name"],
+                industry=item.get("industry"),
+                country=item["country"],
+                city=item.get("city"),
+                address=item.get("address"),
+                phone=item.get("phone"),
+                website_url=discovered_website,
+                social_profiles=item.get("social_profiles") or {},
+                google_place_id=item.get("google_place_id"),
+                has_website=assessment["has_website"],
+                performance_score=assessment["performance_score"],
+                mobile_friendly=assessment["mobile_friendly"],
+                has_ssl=assessment["has_ssl"],
+                assessment_issues=assessment["assessment_issues"],
+                assessed_at=datetime.utcnow(),
+                website_screenshot=assessment.get("website_screenshot"),
+                has_screenshot=bool(assessment.get("website_screenshot")),
+                lead_score=score,
+                lead_score_tier=tier,
+                score_factors=factors,
+                status=LeadStatus.NEW,
+            )
+        else:
+            lead = Lead(
+                company_name=item["company_name"],
+                industry=item.get("industry"),
+                country=item["country"],
+                city=item.get("city"),
+                address=item.get("address"),
+                phone=item.get("phone"),
+                website_url=None,
+                social_profiles=item.get("social_profiles") or {},
+                google_place_id=item.get("google_place_id"),
+                has_website=None,
+                performance_score=None,
+                mobile_friendly=None,
+                has_ssl=None,
+                # Points at the Verify row and the Confirm button, not at the old
+                # trick of running the assessment with a blank field — the lead
+                # page now refuses a blank Re-run Assessment on purpose.
+                assessment_issues=[
+                    "Website not yet checked — this data source doesn't report websites for every "
+                    "business. Use the search links in the Verify row to find the real URL, paste "
+                    "it into the Website field and click \"Re-run Assessment\". If you've looked "
+                    "properly and there really isn't one, click \"Confirm: no website\"."
+                ],
+                assessed_at=None,
+                lead_score=None,
+                lead_score_tier=None,
+                score_factors=None,
+                status=LeadStatus.NEW,
+            )
+
+        dm = DecisionMaker(linkedin_search_url=enrichment.linkedin_search_url(item["company_name"]))
+        lead.decision_makers.append(dm)
+
+        try:
+            found_emails = await enrichment.find_company_emails(
+                item.get("website_url"),
+                hunter_api_key=app_settings.hunter_api_key,
+                request_delay=app_settings.request_delay_seconds,
+            )
+        except EnrichmentNotConfigured:
+            found_emails = []
+        except EnrichmentFailed as exc:
+            # One failed lookup must not sink a whole scan — the business is
+            # still a real lead worth keeping. The reason is kept on the lead
+            # rather than discarded, so "no email found" never silently means
+            # "Hunter was never actually asked".
+            found_emails = []
+            _log_activity(db, lead.id, "enrichment_failed", f"Email lookup failed — {exc}")
+        if found_emails:
+            best = found_emails[0]
+            dm.email = best["email"]
+            dm.email_verified = best["verified"]
+            if best.get("first_name") or best.get("last_name"):
+                dm.name = f"{best.get('first_name', '')} {best.get('last_name', '')}".strip()
+            if best.get("position"):
+                dm.title = best["position"]
+
+        db.add(lead)
+        created.append(lead)
+
+    # One commit for every new lead in this scan: a failure saves none of
+    # them, and because a missing business is only ever treated as "already
+    # seen" once it is in the database, the next scan simply finds them again.
+    # Costs nothing but the API retry; nothing is duplicated.
+    commit_or_rollback(db, f"the {len(created)} new lead(s) from this scan")
+    for lead in created:
+        db.refresh(lead)
+    return created

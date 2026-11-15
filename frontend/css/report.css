@@ -1,0 +1,353 @@
+/* ============================================================
+   Printable Website Technical Audit report.
+   Deliberately NOT the dark Terminal Slate app theme — this is a
+   client-facing document, styled like a professional printed report.
+   ============================================================ */
+
+:root {
+  --report-text: #111827;
+  --report-text-muted: #6b7280;
+  --report-text-faint: #9ca3af;
+  --report-border: #e5e7eb;
+  --report-bg-page: #f9fafb;
+  --report-bg-panel: #f9fafb;
+  --report-accent: #1e3a8a;
+  --report-accent-bg: #eff6ff;
+  --report-accent-border: #bfdbfe;
+  --report-fail-bg: #f3f4f6;
+  --report-fail-border: #d1d5db;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.hidden {
+  display: none !important;
+}
+
+body.report-body {
+  margin: 0;
+  padding: 2rem 1rem;
+  display: flex;
+  justify-content: center;
+  background: var(--report-bg-page);
+  color: var(--report-text);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.report-serif {
+  font-family: "Newsreader", Georgia, serif;
+}
+
+.report-mono {
+  font-family: "JetBrains Mono", monospace;
+}
+
+.report-page {
+  width: 100%;
+  max-width: 640px;
+  background: #ffffff;
+  border: 1px solid var(--report-border);
+  border-radius: 8px;
+  padding: 2.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+@media print {
+  body.report-body {
+    background: #ffffff;
+    padding: 0;
+  }
+  .report-page {
+    box-shadow: none;
+    border: none;
+    border-radius: 0;
+    max-width: 100%;
+    padding: 0;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* ---- Header ---- */
+
+.report-header {
+  border-bottom: 1px solid var(--report-border);
+  padding-bottom: 1.5rem;
+  margin-bottom: 1.75rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.report-header h1 {
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
+  color: #0f172a;
+}
+
+.report-header .report-for {
+  font-size: 0.8125rem;
+  color: var(--report-text-muted);
+  margin-top: 0.375rem;
+}
+
+.report-header .report-for strong {
+  color: #0f172a;
+  font-weight: 500;
+}
+
+.report-header-meta {
+  text-align: right;
+  font-size: 0.75rem;
+  color: var(--report-text-faint);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.report-header-meta strong {
+  color: #1f2937;
+  font-weight: 500;
+}
+
+/* ---- Site overview ---- */
+
+.report-overview {
+  background: var(--report-bg-panel);
+  border: 1px solid var(--report-border);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.report-overview .overview-label {
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+  color: var(--report-text-muted);
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.report-overview .overview-url {
+  color: var(--report-accent);
+  font-size: 0.75rem;
+}
+
+.report-overview .overview-date {
+  font-size: 0.75rem;
+  color: var(--report-text-faint);
+}
+
+/* ---- Findings ---- */
+
+.report-section-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #0f172a;
+  border-bottom: 1px solid #f3f4f6;
+  padding-bottom: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.report-findings {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.report-finding {
+  border: 1px solid var(--report-border);
+  border-radius: 6px;
+  padding: 1rem;
+}
+
+.report-finding-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.report-finding-head .finding-label {
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+  color: #374151;
+}
+
+.report-finding-badge {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 0.125rem 0.5rem;
+  border-radius: 4px;
+  border: 1px solid;
+}
+
+.report-finding-badge.pass {
+  background: var(--report-accent-bg);
+  color: var(--report-accent);
+  border-color: var(--report-accent-border);
+}
+
+.report-finding-badge.fail {
+  background: var(--report-fail-bg);
+  color: #374151;
+  border-color: var(--report-fail-border);
+}
+
+.report-finding p {
+  margin: 0;
+  color: #374151;
+  font-size: 0.8125rem;
+}
+
+/* ---- Summary ---- */
+
+.report-summary-box {
+  padding: 1rem;
+  background: var(--report-bg-panel);
+  border-left: 2px solid var(--report-accent);
+  border-radius: 0 4px 4px 0;
+  color: #374151;
+  font-size: 0.8125rem;
+  margin-bottom: 2rem;
+}
+
+.report-summary-box textarea {
+  width: 100%;
+  border: none;
+  background: transparent;
+  resize: vertical;
+  min-height: 90px;
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  line-height: inherit;
+  padding: 0;
+}
+
+.report-summary-box textarea:focus {
+  outline: none;
+}
+
+/* ---- Footer ---- */
+
+.report-footer {
+  border-top: 1px solid var(--report-border);
+  padding-top: 1.5rem;
+  margin-top: 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.75rem;
+  color: var(--report-text-muted);
+}
+
+.report-footer .footer-sender-name {
+  font-weight: 500;
+  color: #1f2937;
+}
+
+.report-footer-right {
+  text-align: right;
+}
+
+/* ---- Toolbar (screen only) ---- */
+
+.report-toolbar {
+  max-width: 640px;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 auto 1rem auto;
+}
+
+.report-toolbar .btn {
+  height: 34px;
+  padding: 0 0.875rem;
+  border-radius: 4px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #1f2937;
+  font-family: "Inter", sans-serif;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.report-toolbar .btn:hover {
+  background: #f3f4f6;
+}
+
+.report-toolbar .btn.primary {
+  background: #1e3a8a;
+  color: #ffffff;
+  border-color: #1e3a8a;
+}
+
+.report-toolbar .btn.primary:hover {
+  background: #1e40af;
+}
+
+.report-state {
+  max-width: 640px;
+  width: 100%;
+  text-align: center;
+  padding: 3rem 1rem;
+  color: #6b7280;
+}
+
+/* ---------------- Screenshot figure + include toggle (append to report.css) ---------------- */
+
+.report-screenshot {
+  margin: 0 0 2rem 0;
+  text-align: center;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.report-screenshot img {
+  max-width: 220px;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--report-border);
+  border-radius: 6px;
+  display: block;
+  margin: 0 auto;
+}
+
+.report-screenshot figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--report-text-muted);
+}
+
+.report-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: #374151;
+  cursor: pointer;
+}

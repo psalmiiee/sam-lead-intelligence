@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lead Intelligence — Ledger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="pulse-dot"></span>
+        <div class="sidebar-brand-text">
+          <span class="mono label-lg" style="font-size:0.6875rem; letter-spacing:0.04em;">LEAD INTEL</span>
+          <span class="mono" style="font-size:0.5625rem; color: var(--text-muted);">DEV-OPS TOOLING</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="index.html" class="active">Leads</a>
+        <a href="inspect.html">Inspect</a>
+        <a href="stats.html">Stats</a>
+        <a href="config.html">Config</a>
+      </nav>
+      <div class="sidebar-footer">
+        AUTOMATION: MANUAL TRIGGER ONLY<br />
+        NO AUTO-SEND — DRAFTS ONLY
+      </div>
+    </aside>
+
+    <div class="main">
+      <div id="configWarning" class="config-warning-banner hidden"></div>
+
+      <div class="control-deck">
+        <div class="control-row">
+          <div class="search-input-wrap">
+            <input id="leadSearchInput" type="text" placeholder="Filter company, domain, industry... (Ctrl/Cmd+K)" />
+          </div>
+          <button class="btn btn-primary" id="toggleDiscoverBtn">+ Discover</button>
+          <button class="btn btn-secondary" id="exportCsvBtn">Export CSV</button>
+        </div>
+
+        <div class="filter-pills">
+          <span class="filter-pill">
+            GEO:
+            <select id="countryFilter">
+              <option value="">ALL</option>
+              <option value="US">US</option>
+              <option value="NL">NL</option>
+              <option value="GB">UK</option>
+              <option value="CA">CA</option>
+              <option value="DE">DE</option>
+              <option value="CH">CH</option>
+              <option value="AU">AU</option>
+              <option value="AE">AE</option>
+            </select>
+          </span>
+          <span class="filter-pill">
+            IND:
+            <select id="industryFilter">
+              <option value="">ALL</option>
+              <option value="retail">Retail</option>
+              <option value="professional services">Professional Services</option>
+              <option value="hospitality">Hospitality</option>
+              <option value="healthcare">Healthcare</option>
+              <option value="automotive">Automotive</option>
+              <option value="construction & home services">Construction & Home Services</option>
+              <option value="beauty & wellness">Beauty & Wellness</option>
+              <option value="fitness & recreation">Fitness & Recreation</option>
+              <option value="real estate">Real Estate</option>
+              <option value="food & beverage">Food & Beverage</option>
+              <option value="pet services">Pet Services</option>
+              <option value="financial services">Financial Services</option>
+              <option value="education & training">Education & Training</option>
+            </select>
+          </span>
+          <span class="filter-pill">
+            SCORE ≥:
+            <select id="scoreFilter">
+              <option value="">ANY</option>
+              <option value="60">60 (High)</option>
+              <option value="30">30 (Medium+)</option>
+            </select>
+          </span>
+          <span class="filter-pill">
+            STATUS:
+            <select id="statusFilter">
+              <option value="">ALL</option>
+              <option value="New">New</option>
+              <option value="Contacted">Contacted</option>
+              <option value="Responded">Responded</option>
+              <option value="Not Interested">Not Interested</option>
+              <option value="Passed">Passed</option>
+            </select>
+          </span>
+          <span class="filter-pill">
+            ISSUE:
+            <select id="issueFilter">
+              <option value="">ALL</option>
+              <option value="no_website">No Website Found</option>
+              <option value="no_ssl">No Valid SSL</option>
+              <option value="mobile_fail">Fails Mobile</option>
+              <option value="low_performance">Low Performance</option>
+              <option value="needs_followup">Needs Follow-Up</option>
+            </select>
+          </span>
+          <span class="filter-pill">
+            SORT:
+            <select id="sortSelect">
+              <option value="score_desc">Score (High-Low)</option>
+              <option value="score_asc">Score (Low-High)</option>
+              <option value="date_desc">Date (Newest)</option>
+              <option value="date_asc">Date (Oldest)</option>
+              <option value="name_asc">Name (A-Z)</option>
+              <option value="name_desc">Name (Z-A)</option>
+            </select>
+          </span>
+          <button class="filter-pill" id="resetFiltersBtn">Reset</button>
+        </div>
+
+        <div class="bulk-action-bar hidden" id="bulkActionBar">
+          <span class="mono" id="selectedCountLabel" style="font-size:0.75rem; color: var(--text-secondary);">0 selected</span>
+          <select id="bulkStatusSelect" style="height:28px; font-size:0.6875rem; background: var(--canvas-base); border:1px solid var(--hairline); border-radius:var(--radius-sm); color: var(--text-primary);">
+            <option value="New">New</option>
+            <option value="Contacted">Contacted</option>
+            <option value="Responded">Responded</option>
+            <option value="Not Interested">Not Interested</option>
+            <option value="Passed">Passed</option>
+          </select>
+          <button class="btn btn-secondary" id="bulkStatusBtn" style="height:28px; padding:0 0.625rem; font-size:0.6875rem;">Apply Status</button>
+          <button class="btn btn-destructive" id="bulkDeleteBtn" style="height:28px; padding:0 0.625rem; font-size:0.6875rem;">Delete Selected</button>
+        </div>
+
+        <form class="discover-panel hidden" id="discoverPanel">
+          <div class="discover-panel-header">
+            <span class="discover-panel-title">Discover new leads</span>
+            <button type="button" class="btn btn-secondary" id="closeDiscoverBtn" style="height:24px;">×</button>
+          </div>
+          <div class="discover-panel-grid">
+            <div class="field">
+              <label for="discoverIndustry">Industry</label>
+              <select id="discoverIndustry">
+                <option value="retail">Retail</option>
+                <option value="professional services">Professional Services</option>
+                <option value="hospitality">Hospitality</option>
+                <option value="healthcare">Healthcare</option>
+                <option value="automotive">Automotive</option>
+                <option value="construction & home services">Construction & Home Services</option>
+                <option value="beauty & wellness">Beauty & Wellness</option>
+                <option value="fitness & recreation">Fitness & Recreation</option>
+                <option value="real estate">Real Estate</option>
+                <option value="food & beverage">Food & Beverage</option>
+                <option value="pet services">Pet Services</option>
+                <option value="financial services">Financial Services</option>
+                <option value="education & training">Education & Training</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="discoverCity">City</label>
+              <input id="discoverCity" type="text" placeholder="e.g. Rotterdam" />
+            </div>
+            <div class="field">
+              <label for="discoverCountry">Country</label>
+              <select id="discoverCountry">
+                <option value="US">United States</option>
+                <option value="NL">Netherlands</option>
+                <option value="GB">United Kingdom</option>
+                <option value="CA">Canada</option>
+                <option value="DE">Germany</option>
+                <option value="CH">Switzerland</option>
+                <option value="AU">Australia</option>
+                <option value="AE">United Arab Emirates</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" id="discoverSubmitBtn" style="align-self:flex-start;">RUN SCAN</button>
+        </form>
+      </div>
+
+      <div class="ledger-summary">
+        <span>LEDGER TOTAL: <strong id="summaryTotal">0</strong></span>
+        <span>HIGH IMPACT: <strong id="summaryHigh">0</strong></span>
+        <a href="inspect.html" class="mono" style="margin-left:auto; font-size:0.6875rem; color: var(--accent-secondary); text-decoration:none;">Recently Deleted →</a>
+      </div>
+
+      <div id="loadingState" class="state-panel hidden">
+        <div class="state-icon mono">…</div>
+        <div class="state-title">LOADING LEDGER</div>
+        <div class="state-body">Fetching current lead data from the backend.</div>
+      </div>
+
+      <div id="errorState" class="state-panel hidden">
+        <div class="state-icon mono">!</div>
+        <div class="state-title">COULDN'T LOAD LEADS</div>
+        <div class="state-body" id="errorMessage">Something went wrong.</div>
+      </div>
+
+      <div id="emptyState" class="state-panel hidden">
+        <div class="state-icon mono">Ø</div>
+        <div class="state-title">0 MATCHES FOUND</div>
+        <div class="state-body">
+          Current filters produced no leads. Reset the filters or run a discovery scan for this industry and city.
+        </div>
+      </div>
+
+      <div id="tableWrap" class="table-wrap hidden">
+        <table class="ledger">
+          <thead>
+            <tr>
+              <th style="width:36px;"><input type="checkbox" id="selectAllCheckbox" /></th>
+              <th>Company / Deficit</th>
+              <th>Industry</th>
+              <th>Score</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/shared.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

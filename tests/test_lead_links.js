@@ -1,0 +1,14 @@
+const assert = require("assert");
+const { buildSearchLinks } = require("../frontend/js/lead-links.js");
+let n = 0; const ok = (l, c) => { assert(c, "FAILED: " + l); n++; console.log("PASS  " + l); };
+const a = buildSearchLinks({ company_name: "Müller & Söhne Bäckerei", city: "Zürich", address: "Bahnhofstrasse 1, 8001 Zürich" });
+const web = new URL(a.web), maps = new URL(a.maps);
+ok("web search goes to Google with name + city, round-tripped exactly (ü, &, ö)", web.hostname === "www.google.com" && web.pathname === "/search" && web.searchParams.get("q") === "Müller & Söhne Bäckerei Zürich");
+ok("the & in the name did not split the query into a second parameter", [...web.searchParams.keys()].join(",") === "q");
+ok("maps search uses the documented Maps URL format with name + full address", maps.pathname === "/maps/search/" && maps.searchParams.get("api") === "1" && maps.searchParams.get("query") === "Müller & Söhne Bäckerei Bahnhofstrasse 1, 8001 Zürich");
+const b = buildSearchLinks({ company_name: "Acme Dental", city: null, address: null });
+ok("missing city/address: clean query, no 'null' or 'undefined'", new URL(b.web).searchParams.get("q") === "Acme Dental" && new URL(b.maps).searchParams.get("query") === "Acme Dental");
+const c = buildSearchLinks({ company_name: '  "Tom\'s" <Garage>?#  ', city: "Leeds" });
+ok("quotes, angle brackets, ? and # can't break out of the URL", new URL(c.web).searchParams.get("q") === `"Tom's" <Garage>?# Leeds` && !c.web.includes("<") && !c.web.includes("#"));
+ok("empty lead doesn't throw", typeof buildSearchLinks({}).web === "string");
+console.log(`ALL ${n} LINK CHECKS PASSED\n`);

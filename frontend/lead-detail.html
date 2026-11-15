@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lead Detail — Lead Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="pulse-dot"></span>
+        <div class="sidebar-brand-text">
+          <span class="mono label-lg" style="font-size:0.6875rem; letter-spacing:0.04em;">LEAD INTEL</span>
+          <span class="mono" style="font-size:0.5625rem; color: var(--text-muted);">DEV-OPS TOOLING</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="index.html">Leads</a>
+        <a href="inspect.html">Inspect</a>
+        <a href="stats.html">Stats</a>
+        <a href="config.html">Config</a>
+      </nav>
+      <div class="sidebar-footer">
+        AUTOMATION: MANUAL TRIGGER ONLY<br />
+        NO AUTO-SEND — DRAFTS ONLY
+      </div>
+    </aside>
+
+    <div class="main">
+      <div id="detailLoading" class="state-panel">
+        <div class="state-icon mono">···</div>
+        <div class="state-title">LOADING LEAD</div>
+      </div>
+
+      <div id="detailError" class="state-panel hidden">
+        <div class="state-icon mono">!</div>
+        <div class="state-title">COULD NOT LOAD LEAD</div>
+        <div class="state-body" id="detailErrorBody"></div>
+      </div>
+
+      <div id="detailContent" class="hidden">
+        <div class="detail-header">
+          <a href="index.html" class="back-link">← Back to Ledger</a>
+          <div class="detail-title-row">
+            <div>
+              <h1 id="companyName"></h1>
+              <div class="detail-meta" id="companyMeta"></div>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.5rem;">
+              <span id="scoreIndicator"></span>
+              <span class="status-badge" id="statusBadge"></span>
+              <select id="statusSelect">
+                <option value="New">New</option>
+                <option value="Contacted">Contacted</option>
+                <option value="Responded">Responded</option>
+                <option value="Not Interested">Not Interested</option>
+                <option value="Passed">Passed</option>
+              </select>
+              <a class="btn btn-secondary" id="viewReportLink" href="#" target="_blank" style="text-decoration:none; display:inline-flex; align-items:center;">View Audit Report</a>
+              <a class="btn btn-secondary hidden" id="proposalLink" href="#" target="_blank" style="text-decoration:none; display:inline-flex; align-items:center;">Create Proposal</a>
+              <button class="btn btn-destructive" id="suppressBtn">Suppress lead</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-body">
+          <!-- Registered Entity -->
+          <div class="card">
+            <div class="card-title">Registered Entity</div>
+            <div class="data-row"><span class="data-label">Address</span><span class="data-value" id="companyAddress"></span></div>
+            <div class="data-row"><span class="data-label">Phone</span><span class="data-value" id="companyPhone"></span></div>
+            <div class="data-row" style="align-items:center;">
+              <span class="data-label">Website</span>
+              <span class="data-value" style="display:flex; gap:0.375rem; align-items:center;">
+                <input type="text" id="websiteUrlInput" placeholder="https://example.com" style="width:220px; height:26px; background:var(--canvas-base); border:1px solid var(--hairline); border-radius:var(--radius-sm); color:var(--text-primary); padding:0 0.375rem; font-size:0.75rem;" />
+                <button class="btn btn-secondary" id="reassessBtn" style="height:26px; padding:0 0.5rem; font-size:0.625rem;">Re-run Assessment</button>
+              </span>
+            </div>
+            <div class="data-row" style="align-items:center;">
+              <span class="data-label">Verify</span>
+              <span class="data-value" style="display:flex; gap:0.375rem; align-items:center; flex-wrap:wrap;">
+                <a class="btn btn-secondary" id="searchWebLink" href="#" target="_blank" style="height:26px; padding:0 0.5rem; font-size:0.625rem; text-decoration:none; display:inline-flex; align-items:center;">Search the web</a>
+                <a class="btn btn-secondary" id="searchMapsLink" href="#" target="_blank" style="height:26px; padding:0 0.5rem; font-size:0.625rem; text-decoration:none; display:inline-flex; align-items:center;">Google Maps</a>
+                <button class="btn btn-secondary" id="confirmNoWebsiteBtn" style="height:26px; padding:0 0.5rem; font-size:0.625rem;">Confirm: no website</button>
+              </span>
+            </div>
+          </div>
+
+          <!-- Website Technical Assessment -->
+          <div class="card">
+            <div class="card-title">Website Technical Assessment</div>
+            <div id="assessmentContent"></div>
+          </div>
+
+          <!-- Lead Score Breakdown -->
+          <div class="card">
+            <div class="card-title">Lead Score Breakdown</div>
+            <div id="scoreFactors"></div>
+          </div>
+
+          <!-- Deal Outcome -->
+          <div class="card">
+            <div class="card-title">Deal Outcome</div>
+            <div class="config-note" style="margin-bottom:0.5rem;">
+              Separate from Status above. Status is where the conversation is; this is what it actually produced. Leave it on "Not recorded" until you genuinely know — that is not the same as Lost.
+            </div>
+            <div class="data-row" style="align-items:center;">
+              <span class="data-label">Outcome</span>
+              <span class="data-value">
+                <select id="outcomeSelect">
+                  <option value="">Not recorded</option>
+                  <option value="Won">Won</option>
+                  <option value="Lost">Lost</option>
+                  <option value="No Reply">No Reply</option>
+                </select>
+              </span>
+            </div>
+            <div class="data-row" style="align-items:center;">
+              <span class="data-label">Deal value</span>
+              <span class="data-value" style="display:flex; gap:0.375rem; align-items:center;">
+                <input type="number" id="dealValueInput" min="0" step="0.01" placeholder="0.00" style="width:120px; height:26px; background:var(--canvas-base); border:1px solid var(--hairline); border-radius:var(--radius-sm); color:var(--text-primary); padding:0 0.375rem; font-size:0.75rem;" />
+                <input type="text" id="dealCurrencyInput" maxlength="3" placeholder="EUR" style="width:64px; height:26px; background:var(--canvas-base); border:1px solid var(--hairline); border-radius:var(--radius-sm); color:var(--text-primary); padding:0 0.375rem; font-size:0.75rem; text-transform:uppercase;" />
+              </span>
+            </div>
+            <div id="outcomeNote" class="config-note" style="margin-top:0.5rem;"></div>
+            <button class="btn btn-primary" id="saveOutcomeBtn" style="margin-top:0.5rem; align-self:flex-start;">Save Outcome</button>
+          </div>
+
+          <!-- Notes -->
+          <div class="card">
+            <div class="card-title">Notes</div>
+            <textarea id="leadNotes" rows="4" placeholder="Call notes, objections, context..." style="width:100%; background:var(--canvas-base); border:1px solid var(--hairline); border-radius:var(--radius-sm); color:var(--text-primary); padding:0.5rem; font-family:'Inter',sans-serif; font-size:0.8125rem; resize:vertical;"></textarea>
+            <button class="btn btn-primary" id="saveNotesBtn" style="margin-top:0.5rem; align-self:flex-start;">Save Notes</button>
+          </div>
+
+          <!-- Decision-Makers -->
+          <div class="card">
+            <div class="card-title">Decision-Makers · Manual Enrichment</div>
+            <div class="dm-field-group">
+              <label>Full Name</label>
+              <input type="text" id="dmName" />
+            </div>
+            <div class="dm-field-group">
+              <label>Title / Role</label>
+              <input type="text" id="dmTitle" />
+            </div>
+            <div class="dm-field-group">
+              <label>Direct Email</label>
+              <input type="text" id="dmEmail" />
+            </div>
+            <a id="linkedinSearchLink" href="#" target="_blank" style="font-size:0.75rem; color: var(--accent-secondary);">Search LinkedIn for this contact →</a>
+            <button class="btn btn-primary" id="saveDmBtn" style="margin-top:0.5rem;">Save Contact Info</button>
+          </div>
+
+          <!-- Social Profiles -->
+          <div class="card">
+            <div class="card-title">Social & Web Footprint</div>
+            <div id="socialRows"></div>
+          </div>
+
+          <!-- Recommended Fixes -->
+          <div class="card full-span">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+              <div class="card-title" style="flex:1;">Recommended Fixes</div>
+              <button class="btn btn-secondary hidden" id="copyFixesBtn" style="height:26px; padding:0 0.5rem; font-size:0.625rem;">Copy as checklist</button>
+            </div>
+            <div id="fixesContent"></div>
+          </div>
+
+          <!-- Activity Timeline -->
+          <div class="card full-span">
+            <div class="card-title">Activity</div>
+            <div id="activityEmptyState" class="hidden" style="color: var(--text-muted); font-size: 0.8125rem; padding: 0.5rem 0;">
+              No activity recorded yet.
+            </div>
+            <div id="activityRows"></div>
+          </div>
+
+          <!-- Outreach -->
+          <div class="card full-span">
+            <div class="card-title">Outreach Email Draft</div>
+            <button class="btn btn-primary" id="draftOutreachBtn">Generate Draft</button>
+            <label style="margin-top:0.5rem; display:block;">Subject</label>
+            <input type="text" id="outreachSubject" />
+            <textarea class="email-draft" id="outreachBody" style="margin-top:0.5rem;"></textarea>
+            <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
+              <button class="btn btn-secondary" id="copyDraftBtn">Copy to Clipboard</button>
+              <button class="btn btn-secondary" id="emailAppBtn">Open in Email App</button>
+              <button class="btn btn-primary" id="markSentBtn">Mark Sent & Log</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/shared.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/fixes.js"></script>
+  <script src="js/email-link.js"></script>
+  <script src="js/lead-links.js"></script>
+  <script src="js/lead-detail.js"></script>
+</body>
+</html>
