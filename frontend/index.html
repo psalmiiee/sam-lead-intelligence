@@ -103,13 +103,24 @@
           <span class="filter-pill">
             ISSUE:
             <select id="issueFilter">
-              <option value="">ALL</option>
-              <option value="no_website">No Website Found</option>
-              <option value="no_ssl">No Valid SSL</option>
-              <option value="mobile_fail">Fails Mobile</option>
-              <option value="low_performance">Low Performance</option>
-              <option value="needs_followup">Needs Follow-Up</option>
-            </select>
+ <option value="">ALL</option>
+ <option value="not_checked">Website Not Checked</option>
+ <option value="no_website">No Website Found</option>
+ <option value="no_ssl">No Valid SSL</option>
+ <option value="mobile_fail">Fails Mobile</option>
+ <option value="no_viewport">No Mobile Viewport</option>
+ <option value="page_error">Page Errors</option>
+ <option value="js_errors">JavaScript Errors</option>
+ <option value="page_errors">Any Page/SSL Error</option>
+ <option value="low_performance">Low Performance</option>
+ <option value="slow_lcp">Slow LCP</option>
+ <option value="layout_shift">Layout Shift</option>
+ <option value="blocking_time">High Blocking Time</option>
+ <option value="accessibility">Accessibility Issues</option>
+ <option value="seo">SEO Issues</option>
+ <option value="partly_unchecked">Partly Unchecked</option>
+ <option value="needs_followup">Needs Follow-Up</option>
+ </select>
           </span>
           <span class="filter-pill">
             SORT:
@@ -191,17 +202,28 @@
  Re-runs the website checks only — SSL, mobile, Google's four scores and the screenshot — using the latest scanning rules. Company name, phone and address are left alone. Leads with no saved website address are skipped, so "not checked" never becomes "confirmed no website".
  </p>
  <p class="config-note warning" style="margin:0;">
- Each lead needs a real PageSpeed measurement, often 30 seconds or more. Around 200 leads can take hours — pick one issue below to run a smaller batch. Keep this tab open until it finishes.
+ The issue is copied from the Ledger when you open this panel, and you can change it here. Each lead needs a real PageSpeed measurement, often 30 seconds or more. Around 200 leads can take hours — pick one issue below to run a smaller batch. Keep this tab open until it finishes.
  </p>
  <div class="discover-panel-grid" style="grid-template-columns:1fr;">
  <div class="field">
  <label for="refreshIssueSelect">Re-check</label>
  <select id="refreshIssueSelect">
  <option value="">All leads with a saved website</option>
- <option value="no_ssl">Marked: No Valid SSL</option>
- <option value="mobile_fail">Marked: Fails Mobile</option>
- <option value="low_performance">Marked: Low Performance</option>
- <option value="no_website">Marked: No Website Found</option>
+ <option value="not_checked">Website Not Checked</option>
+ <option value="no_website">No Website Found</option>
+ <option value="no_ssl">No Valid SSL</option>
+ <option value="mobile_fail">Fails Mobile</option>
+ <option value="no_viewport">No Mobile Viewport</option>
+ <option value="page_error">Page Errors</option>
+ <option value="js_errors">JavaScript Errors</option>
+ <option value="page_errors">Any Page/SSL Error</option>
+ <option value="low_performance">Low Performance</option>
+ <option value="slow_lcp">Slow LCP</option>
+ <option value="layout_shift">Layout Shift</option>
+ <option value="blocking_time">High Blocking Time</option>
+ <option value="accessibility">Accessibility Issues</option>
+ <option value="seo">SEO Issues</option>
+ <option value="partly_unchecked">Partly Unchecked</option>
  </select>
  </div>
  </div>

@@ -129,11 +129,17 @@ async function main() {
       check(values.includes(key), `option "${key}" exists`);
     }
     check(!values.includes("needs_followup"), "Ledger-only needs_followup is not offered");
-    check(values.length === 5, `exactly 5 options (got ${values.length})`);
+    check(values.length === 16, `all 16 refresh issues are offered (got ${values.length})`);
+    const ledgerValues = parseOptions(read("frontend/index.html"), "issueFilter").map((o) => o.value);
     check(
-      opts.some((o) => o.value === "no_website" && o.text.includes("Marked")),
-      "no_website is labelled as a confirmed state"
+      values.every((v) => ledgerValues.includes(v)),
+      "every refresh issue also exists in the Ledger dropdown"
     );
+    check(ledgerValues.includes("needs_followup"), "Ledger keeps its reminder filter");
+    for (const key of ["no_viewport", "page_error", "js_errors", "accessibility", "seo", "partly_unchecked"]) {
+      check(ledgerValues.includes(key), `new finding filter "${key}" is in the Ledger dropdown`);
+    }
+    check(!values.includes("needs_followup"), "reminder filter is still refresh-only excluded");
   }
 
   console.log("\n=== 3. Panel opens and closes independently of the Ledger filters ===");
@@ -159,13 +165,44 @@ async function main() {
     check(el(page, "refreshPanel").classList.contains("hidden"), "X closes the panel");
   }
 
+  console.log("\n=== 3b. The panel starts from the issue shown in the Ledger ===");
+  {
+    const syncPage = runPage();
+    await settle();
+    const refreshSelect = el(syncPage, "refreshIssueSelect");
+    refreshSelect.options = parseOptions(read("frontend/index.html"), "refreshIssueSelect").map((o) => ({
+      value: o.value,
+    }));
+    let scrolled = false;
+    el(syncPage, "refreshPanel").scrollIntoView = () => {
+      scrolled = true;
+    };
+    el(syncPage, "issueFilter").value = "no_viewport";
+    await el(syncPage, "refreshAllBtn").fire("click");
+    check(refreshSelect.value === "no_viewport", `Ledger issue was copied into the panel (got ${refreshSelect.value})`);
+    check(scrolled, "the opened panel is scrolled into view");
+
+    el(syncPage, "issueFilter").value = "needs_followup";
+    await el(syncPage, "closeRefreshBtn").fire("click");
+    await el(syncPage, "refreshAllBtn").fire("click");
+    check(
+      refreshSelect.value === "",
+      "a Ledger-only reminder filter falls back to all leads with a saved website"
+    );
+  }
+
   console.log("\n=== 4. Confirm sends the panel's own issue, with no Ledger filter ===");
   {
     await el(page, "refreshAllBtn").fire("click");
     el(page, "issueFilter").value = "needs_followup";
     el(page, "refreshIssueSelect").value = "";
     const before = page.fetchCalls.length;
-    await el(page, "refreshPanel")._listeners.submit[0]({ preventDefault() {} });
+    const pending = el(page, "refreshPanel")._listeners.submit[0]({ preventDefault() {} });
+    check(
+      page.created.toast && page.created.toast.textContent.includes("Refresh started"),
+      "a start toast appears immediately"
+    );
+    await pending;
     await settle();
     const posts = page.fetchCalls.slice(before).filter((c) => c.method === "POST");
     check(posts.length === 1, `exactly one POST (got ${posts.length})`);

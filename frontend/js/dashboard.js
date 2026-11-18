@@ -267,10 +267,21 @@ function closeRefreshPanel() {
 }
 
 function openRefreshPanel() {
+  // Start from the issue the user is already viewing in the Ledger. If it is
+  // a reminder filter rather than a website issue, leave the panel on "all".
+  const ledgerIssue = els.issueFilter.value;
+  const supported = els.refreshIssueSelect.options
+    ? Array.from(els.refreshIssueSelect.options).some((option) => option.value === ledgerIssue)
+    : false;
+  els.refreshIssueSelect.value = supported ? ledgerIssue : "";
+
   els.refreshReport.textContent = "";
   els.refreshReport.classList.add("hidden");
   els.refreshProgress.classList.add("hidden");
   els.refreshPanel.classList.remove("hidden");
+  if (els.refreshPanel.scrollIntoView) {
+    els.refreshPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
 }
 
 async function handleRefreshConfirm(e) {
@@ -282,6 +293,7 @@ async function handleRefreshConfirm(e) {
   els.refreshConfirmBtn.disabled = true;
   els.refreshConfirmBtn.textContent = "REFRESHING...";
   els.refreshProgress.classList.remove("hidden");
+  showToast("Refresh started — keep this tab open until it finishes.");
   els.refreshReport.classList.add("hidden");
   try {
     const result = await Api.refreshAllLeads(issue);

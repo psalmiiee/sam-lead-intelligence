@@ -1,4 +1,5 @@
 import asyncio
+import json
 
 from datetime import datetime, timedelta
 
@@ -41,12 +42,108 @@ SORT_OPTIONS = {
 # it represents. Deliberately checks for False specifically (never None/
 # "not checked") — see the has_website three-state model elsewhere in this
 # codebase for why that distinction matters.
+# One definition of every issue, used by BOTH the Ledger filter and the bulk
+# refresh. Keeping them separate was how the refresh ended up re-checking the
+# wrong leads: a new finding existed in the Ledger but not in the refresh.
+# SQL-backed issues stay here; JSON-finding issues are listed below.
 ISSUE_FILTERS = {
     "no_website": lambda: Lead.has_website.is_(False),
+    "not_checked": lambda: Lead.has_website.is_(None),
     "no_ssl": lambda: Lead.has_ssl.is_(False),
     "mobile_fail": lambda: Lead.mobile_friendly.is_(False),
     "low_performance": lambda: (Lead.performance_score.isnot(None)) & (Lead.performance_score < 50),
 }
+
+# Finding ids from modules/site_findings.py that can be filtered on directly.
+# The ids are stable; the human wording lives in the HTML dropdowns only.
+FINDING_ID_ISSUES = {
+    "page_error": {"page_error"},
+    "js_errors": {"js_errors"},
+    "no_viewport": {"no_viewport"},
+    "not_https": {"not_https"},
+    "slow_lcp": {"slow_lcp"},
+    "layout_shift": {"layout_shift"},
+    "blocking_time": {"blocking_time"},
+    "no_title": {"no_title"},
+    "no_meta_description": {"no_meta_description"},
+    "no_lang": {"no_lang"},
+    "missing_alt": {"missing_alt"},
+    "low_contrast": {"low_contrast"},
+    "unlabelled_links": {"unlabelled_links"},
+    "vague_link_text": {"vague_link_text"},
+    "uncrawlable_links": {"uncrawlable_links"},
+}
+
+# Broader groups matching a finding's category, not a single id.
+FINDING_CATEGORY_ISSUES = {
+    "accessibility": {"accessibility"},
+    "seo": {"seo"},
+    "page_errors": {"error"},
+}
+
+# Filters whose data lives in a JSON column. Python-side matching keeps this
+# working on both SQLite and any future Postgres database without vendor SQL.
+JSON_ISSUES = {"partly_unchecked"} | set(FINDING_ID_ISSUES) | set(FINDING_CATEGORY_ISSUES)
+
+
+def _json_list(value):
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return value
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+        except ValueError:
+            return []
+        return parsed if isinstance(parsed, list) else []
+    return []
+
+
+def _ids_for_json_issue(db, issue):
+    wanted_ids = FINDING_ID_ISSUES.get(issue)
+    wanted_categories = FINDING_CATEGORY_ISSUES.get(issue)
+    matching = []
+    if issue == "partly_unchecked":
+        rows = db.query(Lead.id, Lead.assessment_tool_notes).all()
+        return [lead_id for lead_id, notes in rows if _json_list(notes)]
+
+    rows = db.query(Lead.id, Lead.assessment_findings).all()
+    for lead_id, findings in rows:
+        for finding in _json_list(findings):
+            if not isinstance(finding, dict):
+                continue
+            if wanted_ids and finding.get("id") in wanted_ids:
+                matching.append(lead_id)
+                break
+            if wanted_categories and finding.get("category") in wanted_categories:
+                matching.append(lead_id)
+                break
+    return matching
+
+
+def apply_issue_filter(query, issue, db, *, allow_followup=True):
+    """Apply one issue value to a Lead query. Raises 400 for unknown values."""
+    if issue == "needs_followup":
+        if not allow_followup:
+            raise HTTPException(
+                status_code=400,
+                detail="needs_followup is a Ledger reminder filter, not a website issue",
+            )
+        # Depends on a live Config value rather than a fixed column condition.
+        app_settings = get_app_settings(db)
+        cutoff = datetime.utcnow() - timedelta(days=app_settings.follow_up_reminder_days)
+        return query.filter(Lead.status == "Contacted", Lead.status_changed_at < cutoff)
+
+    condition = ISSUE_FILTERS.get(issue)
+    if condition is not None:
+        return query.filter(condition())
+
+    if issue in JSON_ISSUES:
+        return query.filter(Lead.id.in_(_ids_for_json_issue(db, issue)))
+
+    raise HTTPException(status_code=400, detail=f"Unknown issue filter: {issue!r}")
+
 
 
 @router.get("", response_model=list[LeadOut])
@@ -75,19 +172,8 @@ def list_leads(
         query = query.filter(Lead.lead_score >= min_score)
     if status:
         query = query.filter(Lead.status == status)
-    if issue == "needs_followup":
-        # Handled separately from ISSUE_FILTERS — this is the one filter
-        # that depends on a live Config setting (the reminder threshold),
-        # not a fixed condition, so it needs a DB read the lambda dict
-        # pattern above can't express.
-        app_settings = get_app_settings(db)
-        cutoff = datetime.utcnow() - timedelta(days=app_settings.follow_up_reminder_days)
-        query = query.filter(Lead.status == "Contacted", Lead.status_changed_at < cutoff)
-    elif issue:
-        condition = ISSUE_FILTERS.get(issue)
-        if condition is None:
-            raise HTTPException(status_code=400, detail=f"Unknown issue filter: {issue!r}")
-        query = query.filter(condition())
+    if issue:
+        query = apply_issue_filter(query, issue, db)
 
     order_fn = SORT_OPTIONS.get(sort)
     if order_fn is None:
@@ -661,7 +747,7 @@ async def refresh_all_leads(issue: str | None = None, db: Session = Depends(get_
  Useful after the scanning logic has changed — this confirms whether
  previous findings are still true. Soft-deleted leads are never touched.
 
- `issue` accepts the four assessment filters from ISSUE_FILTERS, so a
+ `issue` accepts the same filters as the Ledger, so a
  full ~200-lead refresh can be split into smaller sessions. Leads with
  no saved website address are reported as skipped: re-checking them
  would require inventing a URL, and a blank URL is a human confirmation
@@ -680,10 +766,7 @@ async def refresh_all_leads(issue: str | None = None, db: Session = Depends(get_
   app_settings = get_app_settings(db)
   query = db.query(Lead).filter(Lead.deleted_at.is_(None))
   if issue:
-   condition = ISSUE_FILTERS.get(issue)
-   if condition is None:
-    raise HTTPException(status_code=400, detail=f"Unknown issue filter: {issue!r}")
-   query = query.filter(condition())
+   query = apply_issue_filter(query, issue, db, allow_followup=False)
 
   leads = query.order_by(Lead.id.asc()).all()
   delay = max(0.0, float(app_settings.request_delay_seconds or 0))

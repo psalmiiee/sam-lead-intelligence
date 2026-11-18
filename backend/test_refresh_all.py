@@ -244,11 +244,83 @@ async def test_issue_filter_and_double_start_guard():
     check(not leads_router._refresh_lock.locked(), "the lock is released after every run")
 
 
+
+async def test_new_finding_issues_are_shared_between_ledger_and_refresh():
+    print("\n=== 4. New finding issues filter the Ledger AND the refresh identically ===")
+    cases = [
+        ("page_error", {"id": "page_error", "category": "error"}, "https://page.example"),
+        ("js_errors", {"id": "js_errors", "category": "error"}, "https://js.example"),
+        ("no_viewport", {"id": "no_viewport", "category": "mobile"}, "https://mobile.example"),
+        ("accessibility", {"id": "low_contrast", "category": "accessibility"}, "https://a11y.example"),
+        ("seo", {"id": "no_title", "category": "seo"}, "https://seo.example"),
+        ("slow_lcp", {"id": "slow_lcp", "category": "performance"}, "https://lcp.example"),
+    ]
+    for issue, finding, url in cases:
+        db = fresh_db()
+        matching = add_lead(
+            db, "Matching Ltd", url=url, has_website=True, assessment_findings=[finding]
+        )
+        add_lead(
+            db,
+            "Other Ltd",
+            url="https://other.example",
+            has_website=True,
+            assessment_findings=[{"id": "layout_shift", "category": "performance"}],
+        )
+        listed = leads_router.list_leads(issue=issue, db=db)
+        check(
+            [lead.id for lead in listed] == [matching.id],
+            f"Ledger '{issue}' selects only the matching lead",
+        )
+
+        seen = []
+        originals = capture_originals()
+
+        async def assess(seen_url, **kwargs):
+            seen.append(seen_url)
+            return dict(ASSESSMENT)
+
+        stubs = {}
+        settings = install_stubs(stubs, assess, [], [])
+        leads_router.get_app_settings = lambda _db: settings
+        try:
+            result = await leads_router.refresh_all_leads(issue=issue, db=db)
+        finally:
+            restore(originals)
+        check(result["total"] == 1, f"refresh '{issue}' selects the same lead (got {result['total']})")
+        check(seen == [url], f"refresh '{issue}' re-checks only that URL (got {seen})")
+
+    db = fresh_db()
+    unchecked = add_lead(db, "Unchecked Ltd", has_website=None)
+    add_lead(db, "Checked Ltd", has_website=True)
+    check(
+        [lead.id for lead in leads_router.list_leads(issue="not_checked", db=db)] == [unchecked.id],
+        "not_checked finds only leads with has_website=None",
+    )
+
+    db = fresh_db()
+    partly = add_lead(
+        db, "Partly Ltd", url="https://partly.example", assessment_tool_notes=["PageSpeed timed out"]
+    )
+    add_lead(db, "Clear Ltd", url="https://clear.example", assessment_tool_notes=[])
+    check(
+        [lead.id for lead in leads_router.list_leads(issue="partly_unchecked", db=db)] == [partly.id],
+        "partly_unchecked finds leads with tool notes but no invented findings",
+    )
+
+    try:
+        leads_router.list_leads(issue="not_a_real_issue", db=db)
+        check(False, "unknown issue is rejected by the Ledger")
+    except HTTPException as exc:
+        check(exc.status_code == 400, "unknown issue gets HTTP 400 from the Ledger")
+
+
 async def main():
     print("=== Refresh-all backend regression tests ===")
     await test_skips_unchecked_leads()
     await test_failure_is_isolated_and_delay_between_attempts()
     await test_issue_filter_and_double_start_guard()
+    await test_new_finding_issues_are_shared_between_ledger_and_refresh()
     print(f"\n{passed} passed, {failed} failed")
     return 0 if failed == 0 else 1
 
