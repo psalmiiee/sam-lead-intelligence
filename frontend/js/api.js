@@ -68,6 +68,13 @@ const Api = {
 
   reassessLead: (id) => apiRequest(`/api/leads/${id}/reassess`, { method: "POST" }),
 
+	refreshAllLeads: (issue) => {
+		const params = new URLSearchParams();
+		if (issue) params.set("issue", issue);
+		const qs = params.toString();
+		return apiRequest(`/api/leads/refresh-all${qs ? `?${qs}` : ""}`, { method: "POST" });
+	},
+
   deleteLead: (id) => apiRequest(`/api/leads/${id}`, { method: "DELETE" }),
 
   bulkDeleteLeads: (leadIds) =>

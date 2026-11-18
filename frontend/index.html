@@ -44,6 +44,7 @@
           </div>
           <button class="btn btn-primary" id="toggleDiscoverBtn">+ Discover</button>
           <button class="btn btn-secondary" id="exportCsvBtn">Export CSV</button>
+          <button class="btn btn-secondary" id="refreshAllBtn">Refresh Leads</button>
         </div>
 
         <div class="filter-pills">
@@ -181,6 +182,37 @@
           </div>
           <button type="submit" class="btn btn-primary" id="discoverSubmitBtn" style="align-self:flex-start;">RUN SCAN</button>
         </form>
+ <form class="discover-panel hidden" id="refreshPanel">
+ <div class="discover-panel-header">
+ <span class="discover-panel-title">Refresh existing leads</span>
+ <button type="button" class="btn btn-secondary" id="closeRefreshBtn" style="height:24px;">×</button>
+ </div>
+ <p class="config-note" style="margin:0;">
+ Re-runs the website checks only — SSL, mobile, Google's four scores and the screenshot — using the latest scanning rules. Company name, phone and address are left alone. Leads with no saved website address are skipped, so "not checked" never becomes "confirmed no website".
+ </p>
+ <p class="config-note warning" style="margin:0;">
+ Each lead needs a real PageSpeed measurement, often 30 seconds or more. Around 200 leads can take hours — pick one issue below to run a smaller batch. Keep this tab open until it finishes.
+ </p>
+ <div class="discover-panel-grid" style="grid-template-columns:1fr;">
+ <div class="field">
+ <label for="refreshIssueSelect">Re-check</label>
+ <select id="refreshIssueSelect">
+ <option value="">All leads with a saved website</option>
+ <option value="no_ssl">Marked: No Valid SSL</option>
+ <option value="mobile_fail">Marked: Fails Mobile</option>
+ <option value="low_performance">Marked: Low Performance</option>
+ <option value="no_website">Marked: No Website Found</option>
+ </select>
+ </div>
+ </div>
+ <p id="refreshProgress" class="config-note warning hidden" style="margin:0;">Refreshing… this may take several minutes. Keep this tab open.</p>
+ <div id="refreshReport" class="config-note hidden" style="margin:0; white-space:pre-line;" aria-live="polite"></div>
+ <div style="display:flex; gap:var(--space-sm); align-self:flex-start;">
+ <button type="submit" class="btn btn-primary" id="refreshConfirmBtn">CONFIRM REFRESH</button>
+ <button type="button" class="btn btn-secondary" id="refreshCancelBtn">Cancel</button>
+ </div>
+ </form>
+
       </div>
 
       <div class="ledger-summary">

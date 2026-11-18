@@ -1,3 +1,5 @@
+import asyncio
+
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -424,140 +426,291 @@ def draft_outreach(lead_id: int, db: Session = Depends(get_db)):
     return lead
 
 
+async def _store_assessment(
+ lead: Lead,
+ db: Session,
+ app_settings,
+ *,
+ log_prefix: str,
+ run_enrichment: bool = True,
+) -> tuple[int | None, bool | None]:
+ """
+ Runs the real website check and saves every result as one unit.
+
+ Shared by single-lead Re-run Assessment and the bulk Refresh so both
+ paths use exactly the same scanning, scoring and field-write code. A
+ saved URL is required: assess_website(None) is the deliberate "a human
+ confirmed this business has no website" path, which a bulk run must
+ never take on an unchecked lead.
+ """
+ if lead.website_url:
+  cleaned = normalize_website_url(lead.website_url)
+  if cleaned is None:
+   raise ValueError("The saved website address isn't valid. Fix it above and try again.")
+  lead.website_url = cleaned
+
+ assessment = await site_assessment.assess_website(
+  lead.website_url,
+  pagespeed_api_key=app_settings.pagespeed_api_key,
+  request_delay=app_settings.request_delay_seconds,
+ )
+ # The score is built from Google's own category scores. The old
+ # per-finding weights (score_no_website / score_low_performance /
+ # score_mobile_fail / score_no_ssl) are gone: one of them depended on an
+ # audit Lighthouse no longer returns, and the set of weights was a
+ # preference rather than a measurement. They stay on AppSettings so no
+ # stored configuration is destroyed, but nothing reads them now.
+ category_scores = {
+  "performance": assessment.get("performance_score"),
+  "accessibility": assessment.get("accessibility_score"),
+  "best-practices": assessment.get("best_practices_score"),
+  "seo": assessment.get("seo_score"),
+ }
+ score, tier, factors, coverage = scoring.score_lead(
+  has_website=assessment["has_website"],
+  category_scores=category_scores,
+ )
+
+ lead.has_website = assessment["has_website"]
+ lead.performance_score = assessment.get("performance_score")
+ lead.accessibility_score = assessment.get("accessibility_score")
+ lead.best_practices_score = assessment.get("best_practices_score")
+ lead.seo_score = assessment.get("seo_score")
+ lead.score_coverage = coverage
+ lead.mobile_friendly = assessment.get("mobile_friendly")
+ lead.has_viewport = assessment.get("has_viewport")
+ lead.has_ssl = assessment.get("has_ssl")
+ lead.assessment_issues = assessment.get("assessment_issues")
+ lead.assessment_findings = assessment.get("assessment_findings")
+ lead.assessment_tool_notes = assessment.get("assessment_tool_notes")
+ lead.assessed_at = datetime.utcnow()
+ # Overwritten together with every other assessment field, so the stored
+ # screenshot always belongs to the latest assessment (and is cleared if
+ # this run produced none, rather than leaving a stale image behind).
+ lead.website_screenshot = assessment.get("website_screenshot")
+ lead.has_screenshot = bool(assessment.get("website_screenshot"))
+ lead.lead_score = score
+ lead.lead_score_tier = tier
+ lead.score_factors = factors
+
+ if assessment["has_website"]:
+  findings_count = len(assessment.get("assessment_findings") or [])
+  if score is None:
+   # Nothing was measurable this run. Saying "score None" would look
+   # like a bug; saying "scored 0" would be a false claim.
+   _log_activity(
+    db, lead.id, "reassessed",
+    f"{log_prefix} — website confirmed, but Google returned no scores so it is not scored",
+   )
+  else:
+   _log_activity(
+    db, lead.id, "reassessed",
+    f"{log_prefix} — priority score {score} ({tier}), "
+    f"{findings_count} finding{'s' if findings_count != 1 else ''}, "
+    f"{coverage} of 4 categories measured",
+   )
+ else:
+  _log_activity(db, lead.id, "reassessed", f"{log_prefix} — confirmed no website")
+
+ # Hunter enrichment is deliberately NOT part of a bulk website refresh:
+ # the user approved re-checking websites only, and a 200-lead run would
+ # burn Hunter quota for no new finding. Single-lead reassess keeps it.
+ if run_enrichment:
+  # LocationIQ never gave us a domain to search at discovery time, so
+  # Hunter enrichment never got a chance to run then. Now that a real
+  # website_url may finally be known, give it a real shot here — but
+  # only if no decision-maker email is already on file, so this never
+  # overwrites something you've already filled in by hand.
+  existing_email = any(dm.email for dm in lead.decision_makers)
+  if lead.website_url and not existing_email:
+   try:
+    found_emails = await enrichment.find_company_emails(
+     lead.website_url,
+     hunter_api_key=app_settings.hunter_api_key,
+     request_delay=app_settings.request_delay_seconds,
+    )
+   except EnrichmentNotConfigured:
+    found_emails = []
+   except EnrichmentFailed as exc:
+    # The assessment itself succeeded — only the email lookup didn't.
+    # It is recorded on the lead's timeline so the user can tell "no
+    # email found" from "the lookup failed", instead of the failure
+    # vanishing. The note is a tool note, filtered out of outreach.
+    found_emails = []
+    _log_activity(db, lead.id, "enrichment_failed", f"Email lookup failed — {exc}")
+   if found_emails:
+    best = found_emails[0]
+    target_dm = lead.decision_makers[0] if lead.decision_makers else DecisionMaker(lead_id=lead.id)
+    target_dm.email = best["email"]
+    target_dm.email_verified = best["verified"]
+    if best.get("first_name") or best.get("last_name"):
+     target_dm.name = f"{best.get('first_name', '')} {best.get('last_name', '')}".strip()
+    if best.get("position"):
+     target_dm.title = best["position"]
+    if target_dm not in lead.decision_makers:
+     lead.decision_makers.append(target_dm)
+
+ # The whole assessment is saved as one unit. If any of it fails to write,
+ # the lead keeps the results of its previous check rather than ending up
+ # with a new score next to an old screenshot and an old issue list.
+ commit_or_rollback(db, "this assessment")
+ db.refresh(lead)
+ return score, lead.has_website
+
+
 @router.post("/{lead_id}/reassess", response_model=LeadOut)
 async def reassess_lead(lead_id: int, db: Session = Depends(get_db)):
-    """
-    Runs a REAL website check against lead.website_url as it currently
-    stands, and scores accordingly. This is the only path that ever sets
-    has_website to True or False (a confirmed state) for a LocationIQ lead —
-    discovery itself leaves it as None ("not checked") since LocationIQ
-    doesn't report websites at all.
+ """
+ Runs a REAL website check against lead.website_url as it currently
+ stands, and scores accordingly. This is the only path that ever sets
+ has_website to True or False (a confirmed state) for a LocationIQ lead —
+ discovery itself leaves it as None ("not checked") since LocationIQ
+ doesn't report websites at all.
 
-    Calling this with website_url left blank IS the deliberate "confirm
-    this business genuinely has no website" action — assess_website(None)
-    correctly returns has_website=False for that case, which is now a real
-    human confirmation, not an automatic guess.
-    """
-    lead = db.query(Lead).get(lead_id)
-    if not lead:
-        raise HTTPException(status_code=404, detail="Lead not found")
+ Calling this with website_url left blank IS the deliberate "confirm
+ this business genuinely has no website" action — assess_website(None)
+ correctly returns has_website=False for that case, which is now a real
+ human confirmation, not an automatic guess.
+ """
+ lead = db.query(Lead).get(lead_id)
+ if not lead:
+  raise HTTPException(status_code=404, detail="Lead not found")
 
-    app_settings = get_app_settings(db)
+ app_settings = get_app_settings(db)
+ try:
+  await _store_assessment(lead, db, app_settings, log_prefix="Reassessed")
+ except ValueError as exc:
+  raise HTTPException(status_code=400, detail=str(exc)) from exc
+ return lead
 
-    # Addresses saved before this cleanup existed (e.g. a bare "example.com")
-    # are normalised here too, and the clean version is what gets stored.
-    if lead.website_url:
-        cleaned = normalize_website_url(lead.website_url)
-        if cleaned is None:
-            raise HTTPException(
-                status_code=400,
-                detail="The saved website address isn't valid. Fix it above and try again.",
-            )
-        lead.website_url = cleaned
 
-    assessment = await site_assessment.assess_website(
-        lead.website_url,
-        pagespeed_api_key=app_settings.pagespeed_api_key,
-        request_delay=app_settings.request_delay_seconds,
-    )
-    # The score is built from Google's own category scores. The old
-    # per-finding weights (score_no_website / score_low_performance /
-    # score_mobile_fail / score_no_ssl) are gone: one of them depended on an
-    # audit Lighthouse no longer returns, and the set of weights was a
-    # preference rather than a measurement. They stay on AppSettings so no
-    # stored configuration is destroyed, but nothing reads them now.
-    category_scores = {
-        "performance": assessment.get("performance_score"),
-        "accessibility": assessment.get("accessibility_score"),
-        "best-practices": assessment.get("best_practices_score"),
-        "seo": assessment.get("seo_score"),
-    }
-    score, tier, factors, coverage = scoring.score_lead(
-        has_website=assessment["has_website"],
-        category_scores=category_scores,
-    )
+# A full refresh makes hundreds of real external calls and can run for a
+# long time. This lock stops a double-click starting a second run against
+# the same database while the first one is still writing.
+_refresh_lock = asyncio.Lock()
 
-    lead.has_website = assessment["has_website"]
-    lead.performance_score = assessment.get("performance_score")
-    lead.accessibility_score = assessment.get("accessibility_score")
-    lead.best_practices_score = assessment.get("best_practices_score")
-    lead.seo_score = assessment.get("seo_score")
-    lead.score_coverage = coverage
-    lead.mobile_friendly = assessment.get("mobile_friendly")
-    lead.has_viewport = assessment.get("has_viewport")
-    lead.has_ssl = assessment.get("has_ssl")
-    lead.assessment_issues = assessment.get("assessment_issues")
-    lead.assessment_findings = assessment.get("assessment_findings")
-    lead.assessment_tool_notes = assessment.get("assessment_tool_notes")
-    lead.assessed_at = datetime.utcnow()
-    # Overwritten together with every other assessment field, so the stored
-    # screenshot always belongs to the latest assessment (and is cleared if
-    # this run produced none, rather than leaving a stale image behind).
-    lead.website_screenshot = assessment.get("website_screenshot")
-    lead.has_screenshot = bool(assessment.get("website_screenshot"))
-    lead.lead_score = score
-    lead.lead_score_tier = tier
-    lead.score_factors = factors
+# Test seam: the standalone test records sleeps instead of really waiting.
+_sleep = asyncio.sleep
 
-    if assessment["has_website"]:
-        findings_count = len(assessment.get("assessment_findings") or [])
-        if score is None:
-            # Nothing was measurable this run. Saying "score None" would look
-            # like a bug; saying "scored 0" would be a false claim.
-            _log_activity(
-                db, lead_id, "reassessed",
-                "Reassessed — website confirmed, but Google returned no scores so it is not scored",
-            )
-        else:
-            _log_activity(
-                db, lead_id, "reassessed",
-                f"Reassessed — priority score {score} ({tier}), "
-                f"{findings_count} finding{'s' if findings_count != 1 else ''}, "
-                f"{coverage} of 4 categories measured",
-            )
-    else:
-        _log_activity(db, lead_id, "reassessed", "Reassessed — confirmed no website")
 
-    # LocationIQ never gave us a domain to search at discovery time, so
-    # Hunter enrichment never got a chance to run then. Now that a real
-    # website_url may finally be known, give it a real shot here — but
-    # only if no decision-maker email is already on file, so this never
-    # overwrites something you've already filled in by hand.
-    existing_email = any(dm.email for dm in lead.decision_makers)
-    if lead.website_url and not existing_email:
-        try:
-            found_emails = await enrichment.find_company_emails(
-                lead.website_url,
-                hunter_api_key=app_settings.hunter_api_key,
-                request_delay=app_settings.request_delay_seconds,
-            )
-        except EnrichmentNotConfigured:
-            found_emails = []
-        except EnrichmentFailed as exc:
-            # The assessment itself succeeded — only the email lookup didn't.
-            # It is recorded on the lead's timeline so the user can tell "no
-            # email found" from "the lookup failed", instead of the failure
-            # vanishing. The note is a tool note, filtered out of outreach.
-            found_emails = []
-            _log_activity(db, lead_id, "enrichment_failed", f"Email lookup failed — {exc}")
-        if found_emails:
-            best = found_emails[0]
-            target_dm = lead.decision_makers[0] if lead.decision_makers else DecisionMaker(lead_id=lead.id)
-            target_dm.email = best["email"]
-            target_dm.email_verified = best["verified"]
-            if best.get("first_name") or best.get("last_name"):
-                target_dm.name = f"{best.get('first_name', '')} {best.get('last_name', '')}".strip()
-            if best.get("position"):
-                target_dm.title = best["position"]
-            if target_dm not in lead.decision_makers:
-                lead.decision_makers.append(target_dm)
+def _short_error(exc: Exception, limit: int = 240) -> str:
+ """One readable line from an exception or an HTTPException's detail."""
+ raw = str(getattr(exc, "detail", "") or exc)
+ text = " ".join(raw.split())
+ return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
-    # The whole assessment is saved as one unit. If any of it fails to write,
-    # the lead keeps the results of its previous check rather than ending up
-    # with a new score next to an old screenshot and an old issue list.
-    commit_or_rollback(db, "this assessment")
-    db.refresh(lead)
-    return lead
+
+async def _refresh_one_lead(lead: Lead, db: Session, app_settings) -> dict:
+ """Re-check one lead; one bad lead must not stop the rest of the batch."""
+ if not (lead.website_url or "").strip():
+  # assess_website(None) means "a human confirmed there is no website".
+  # Calling it here would silently turn "not checked" into a false claim.
+  return {
+   "lead_id": lead.id,
+   "company_name": lead.company_name,
+   "status": "skipped",
+   "reason": "No saved website address — skipped so a blank URL is never "
+   "treated as a confirmed no-website result.",
+  }
+
+ try:
+  score, has_website = await _store_assessment(
+   lead, db, app_settings,
+   log_prefix="Refresh-all reassessed",
+   run_enrichment=False,
+  )
+ except HTTPException:
+  # A failed save is a database problem for the whole batch, not one
+  # lead's bad website. Let it surface as a readable 500.
+  raise
+ except Exception as exc:
+  # Discard this lead's half-written field changes before logging the
+  # failure, or they could ride along in somebody else's later commit.
+  db.rollback()
+  error = _short_error(exc)
+  try:
+   _log_activity(
+    db, lead.id, "reassessed",
+    f"Refresh-all reassessed — website check failed: {error}",
+   )
+   commit_or_rollback(db, "the refresh failure note")
+  except Exception:
+   # A database that cannot even save the note must not stop the batch;
+   # commit_or_rollback has already rolled the session back.
+   pass
+  return {
+   "lead_id": lead.id,
+   "company_name": lead.company_name,
+   "status": "failed",
+   "error": error,
+  }
+
+ return {
+  "lead_id": lead.id,
+  "company_name": lead.company_name,
+  "status": "refreshed",
+  "score": score,
+  "has_website": has_website,
+ }
+
+
+@router.post("/refresh-all")
+async def refresh_all_leads(issue: str | None = None, db: Session = Depends(get_db)):
+ """
+ Re-run the real website assessment on existing leads, in id order.
+ Useful after the scanning logic has changed — this confirms whether
+ previous findings are still true. Soft-deleted leads are never touched.
+
+ `issue` accepts the four assessment filters from ISSUE_FILTERS, so a
+ full ~200-lead refresh can be split into smaller sessions. Leads with
+ no saved website address are reported as skipped: re-checking them
+ would require inventing a URL, and a blank URL is a human confirmation
+ of absence, not something a bulk job may infer.
+
+ Each lead is saved on its own, so one failure cannot roll back earlier
+ results. The configured delay is observed between attempted leads.
+ """
+ if _refresh_lock.locked():
+  raise HTTPException(
+   status_code=409,
+   detail="A website refresh is already running. Wait for it to finish before starting another.",
+  )
+ await _refresh_lock.acquire()
+ try:
+  app_settings = get_app_settings(db)
+  query = db.query(Lead).filter(Lead.deleted_at.is_(None))
+  if issue:
+   condition = ISSUE_FILTERS.get(issue)
+   if condition is None:
+    raise HTTPException(status_code=400, detail=f"Unknown issue filter: {issue!r}")
+   query = query.filter(condition())
+
+  leads = query.order_by(Lead.id.asc()).all()
+  delay = max(0.0, float(app_settings.request_delay_seconds or 0))
+  attempted_total = sum(1 for lead in leads if (lead.website_url or "").strip())
+  attempted = 0
+
+  results: list[dict] = []
+  for lead in leads:
+   result = await _refresh_one_lead(lead, db, app_settings)
+   results.append(result)
+   if result["status"] != "skipped":
+    attempted += 1
+    # Space out the real external calls. This sleeps INSIDE the loop and
+    # never after the last attempted lead — putting it outside meant it
+    # never ran at all. Skipped leads make no network calls.
+    if attempted < attempted_total:
+     await _sleep(delay)
+
+  return {
+   "total": len(leads),
+   "refreshed": sum(r["status"] == "refreshed" for r in results),
+   "failed": sum(r["status"] == "failed" for r in results),
+   "skipped": sum(r["status"] == "skipped" for r in results),
+   "results": results,
+  }
+ finally:
+  _refresh_lock.release()
 
 
 @router.post("/discover", response_model=list[LeadOut])

@@ -27,6 +27,15 @@ const els = {
   discoverCountry: document.getElementById("discoverCountry"),
   discoverSubmitBtn: document.getElementById("discoverSubmitBtn"),
 
+  refreshAllBtn: document.getElementById("refreshAllBtn"),
+  refreshPanel: document.getElementById("refreshPanel"),
+  closeRefreshBtn: document.getElementById("closeRefreshBtn"),
+  refreshIssueSelect: document.getElementById("refreshIssueSelect"),
+  refreshConfirmBtn: document.getElementById("refreshConfirmBtn"),
+  refreshCancelBtn: document.getElementById("refreshCancelBtn"),
+  refreshProgress: document.getElementById("refreshProgress"),
+  refreshReport: document.getElementById("refreshReport"),
+
   summaryTotal: document.getElementById("summaryTotal"),
   summaryHigh: document.getElementById("summaryHigh"),
 
@@ -251,6 +260,57 @@ async function loadStatus() {
   }
 }
 
+
+function closeRefreshPanel() {
+  els.refreshPanel.classList.add("hidden");
+  els.refreshProgress.classList.add("hidden");
+}
+
+function openRefreshPanel() {
+  els.refreshReport.textContent = "";
+  els.refreshReport.classList.add("hidden");
+  els.refreshProgress.classList.add("hidden");
+  els.refreshPanel.classList.remove("hidden");
+}
+
+async function handleRefreshConfirm(e) {
+  e.preventDefault();
+  const issue = els.refreshIssueSelect.value;
+  const selected = els.refreshIssueSelect.selectedOptions && els.refreshIssueSelect.selectedOptions[0];
+  const scope = selected ? selected.textContent : "All leads with a saved website";
+
+  els.refreshConfirmBtn.disabled = true;
+  els.refreshConfirmBtn.textContent = "REFRESHING...";
+  els.refreshProgress.classList.remove("hidden");
+  els.refreshReport.classList.add("hidden");
+  try {
+    const result = await Api.refreshAllLeads(issue);
+    const lines = [
+      `Refresh complete for "${scope}".`,
+      `${result.refreshed} re-checked, ${result.skipped} skipped, ${result.failed} failed (${result.total} selected).`,
+    ];
+    const failures = result.results.filter((r) => r.status === "failed").slice(0, 5);
+    if (failures.length) {
+      lines.push(`Failures: ${failures.map((r) => r.company_name).join(", ")}.`);
+    }
+    if (result.skipped) {
+      lines.push("Skipped leads had no saved website address; their no-website status was left untouched.");
+    }
+    els.refreshReport.textContent = lines.join("\n");
+    els.refreshReport.classList.remove("hidden");
+    showToast(`Refreshed ${result.refreshed} lead(s); ${result.skipped} skipped, ${result.failed} failed.`);
+    await loadLeads();
+  } catch (err) {
+    els.refreshReport.textContent = `Refresh failed: ${err.message}`;
+    els.refreshReport.classList.remove("hidden");
+    showToast(err.message);
+  } finally {
+    els.refreshConfirmBtn.disabled = false;
+    els.refreshConfirmBtn.textContent = "CONFIRM REFRESH";
+    els.refreshProgress.classList.add("hidden");
+  }
+}
+
 async function handleDiscoverSubmit(e) {
   e.preventDefault();
   const payload = {
@@ -331,6 +391,10 @@ async function init() {
     els.discoverPanel.classList.add("hidden");
   });
   els.discoverPanel.addEventListener("submit", handleDiscoverSubmit);
+  els.refreshAllBtn.addEventListener("click", openRefreshPanel);
+  els.closeRefreshBtn.addEventListener("click", closeRefreshPanel);
+  els.refreshCancelBtn.addEventListener("click", closeRefreshPanel);
+  els.refreshPanel.addEventListener("submit", handleRefreshConfirm);
 
   // Search stays instant/client-side; everything else re-queries the server.
   els.leadSearchInput.addEventListener("input", renderLedger);
