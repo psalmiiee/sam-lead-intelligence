@@ -70,6 +70,50 @@
   --sidebar-width: 240px;
 }
 
+/* Light theme (white) — toggled via data-theme="light" on <html> */
+[data-theme="light"] {
+  --canvas-base: #f8fafc;
+  --surface-1: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-3: #e2e8f0;
+  --hairline: #cbd5e1;
+  --hairline-subtle: #e2e8f0;
+
+  --text-primary: #0f172a;
+  --text-secondary: #1e293b;
+  --text-muted: #475569;
+
+  --accent-primary: #d97706;
+  --accent-primary-hover: #b45309;
+  --accent-secondary: #0284c7;
+
+  --score-high: #d97706;
+  --score-high-pip: #d97706;
+  --score-medium: #4f46e5;
+  --score-medium-pip: #4338ca;
+  --score-low: #64748b;
+  --score-low-pip: #475569;
+
+  --status-new-bg: rgba(2, 132, 199, 0.10);
+  --status-new-text: #0369a1;
+  --status-new-border: rgba(2, 132, 199, 0.35);
+
+  --status-contacted-bg: rgba(79, 70, 229, 0.10);
+  --status-contacted-text: #4338ca;
+  --status-contacted-border: rgba(79, 70, 229, 0.35);
+
+  --status-responded-bg: rgba(217, 119, 6, 0.10);
+  --status-responded-text: #b45309;
+  --status-responded-border: rgba(217, 119, 6, 0.35);
+
+  --status-archival-bg: rgba(100, 116, 139, 0.08);
+  --status-archival-text: #334155;
+  --status-archival-border: rgba(100, 116, 139, 0.25);
+
+  --error: #dc2626;
+}
+
+
 * {
   box-sizing: border-box;
 }
@@ -84,8 +128,8 @@ body {
   background: var(--canvas-base);
   color: var(--text-primary);
   font-family: "Inter", system-ui, sans-serif;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -216,7 +260,7 @@ a:focus-visible {
 /* ---------------- Status strip ---------------- */
 
 .status-strip {
-  background: #0a0f13;
+  background: var(--canvas-base);
   padding: var(--space-xs) var(--margin);
   display: flex;
   align-items: center;
@@ -373,7 +417,7 @@ a:focus-visible {
 /* ---------------- Discover panel ---------------- */
 
 .discover-panel {
-  background: #0a0f13;
+  background: var(--canvas-base);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
   padding: var(--space-md);
@@ -489,11 +533,11 @@ table.ledger tbody tr {
 }
 
 table.ledger tbody tr:nth-child(odd) {
-  background: #0f1318;
+  background: var(--canvas-base);
 }
 
 table.ledger tbody tr:nth-child(even) {
-  background: #13171d;
+  background: var(--surface-1);
 }
 
 table.ledger tbody tr:hover {

@@ -204,10 +204,21 @@ async function loadStats() {
     renderWonValues(stats.won_value_by_currency, stats.won_without_value);
 
     renderCountRows(els.issueRows, [
-      ["No Website Found (confirmed)", stats.issue_no_website],
-      ["No Valid SSL", stats.issue_no_ssl],
-      ["Fails Mobile Usability", stats.issue_mobile_fail],
-      ["Low Performance Score (<50)", stats.issue_low_performance],
+      ["Website Not Checked", stats.issue_not_checked || 0],
+      ["No Website Found (confirmed)", stats.issue_no_website || 0],
+      ["No Valid SSL", stats.issue_no_ssl || 0],
+      ["Fails Mobile Usability", stats.issue_mobile_fail || 0],
+      ["No Mobile Viewport", stats.issue_no_viewport || 0],
+      ["Page Errors", stats.issue_page_error || 0],
+      ["JavaScript Errors", stats.issue_js_errors || 0],
+      ["Any Page/SSL Error", stats.issue_page_errors || 0],
+      ["Low Performance Score (<50)", stats.issue_low_performance || 0],
+      ["Slow LCP", stats.issue_slow_lcp || 0],
+      ["Layout Shift", stats.issue_layout_shift || 0],
+      ["High Blocking Time", stats.issue_blocking_time || 0],
+      ["Accessibility Issues", stats.issue_accessibility || 0],
+      ["SEO Issues", stats.issue_seo || 0],
+      ["Partly Unchecked", stats.issue_partly_unchecked || 0],
     ]);
 
     els.loading.classList.add("hidden");

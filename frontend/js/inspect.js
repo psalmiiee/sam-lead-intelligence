@@ -32,10 +32,21 @@ const INDUSTRY_LABELS = {
 };
 
 const ISSUE_LABELS = {
+  not_checked: "Website Not Checked",
   no_website: "No Website Found",
   no_ssl: "No Valid SSL",
   mobile_fail: "Fails Mobile Usability",
+  no_viewport: "No Mobile Viewport",
+  page_error: "Page Errors",
+  js_errors: "JavaScript Errors",
+  page_errors: "Any Page/SSL Error",
   low_performance: "Low Performance Score (<50)",
+  slow_lcp: "Slow LCP",
+  layout_shift: "Layout Shift",
+  blocking_time: "High Blocking Time",
+  accessibility: "Accessibility Issues",
+  seo: "SEO Issues",
+  partly_unchecked: "Partly Unchecked",
 };
 
 const els = {
@@ -86,10 +97,21 @@ function renderIndustryRows(byIndustry) {
 
 function renderIssueRows(stats) {
   const counts = {
+    not_checked: stats.issue_not_checked,
     no_website: stats.issue_no_website,
     no_ssl: stats.issue_no_ssl,
     mobile_fail: stats.issue_mobile_fail,
+    no_viewport: stats.issue_no_viewport,
+    page_error: stats.issue_page_error,
+    js_errors: stats.issue_js_errors,
+    page_errors: stats.issue_page_errors,
     low_performance: stats.issue_low_performance,
+    slow_lcp: stats.issue_slow_lcp,
+    layout_shift: stats.issue_layout_shift,
+    blocking_time: stats.issue_blocking_time,
+    accessibility: stats.issue_accessibility,
+    seo: stats.issue_seo,
+    partly_unchecked: stats.issue_partly_unchecked,
   };
   els.issueRows.innerHTML = Object.entries(ISSUE_LABELS)
     .map(([value, label]) => renderClickableRow(label, counts[value] || 0, `index.html?issue=${encodeURIComponent(value)}`))

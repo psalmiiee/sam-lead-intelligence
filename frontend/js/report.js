@@ -212,6 +212,7 @@ function buildSummary(lead) {
 function setupScreenshot(lead) {
   const wrap = document.getElementById("reportScreenshotWrap");
   const img = document.getElementById("reportScreenshot");
+  const link = document.getElementById("reportScreenshotLink");
   const toggleLabel = document.getElementById("screenshotToggleLabel");
   const toggle = document.getElementById("includeScreenshotToggle");
 
@@ -232,7 +233,9 @@ function setupScreenshot(lead) {
 
   // ?v=<assessed_at> makes the URL change on every reassessment, so a
   // browser can never show a stale screenshot from an earlier assessment.
-  img.src = `/api/leads/${lead.id}/screenshot?v=${encodeURIComponent(lead.assessed_at || "")}`;
+  const screenshotUrl = `/api/leads/${lead.id}/screenshot?v=${encodeURIComponent(lead.assessed_at || "")}`;
+  img.src = screenshotUrl;
+  if (link) link.href = screenshotUrl;
 
   // The screenshot is whatever Google's test run saw — if a site blocks
   // that bot or serves an error page, that's what it shows. This lets a

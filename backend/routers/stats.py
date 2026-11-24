@@ -13,6 +13,7 @@ Deleted) are excluded from EVERY count below via `active`. A lead you've
 deleted should not keep inflating your totals while it's out of the
 Leads panel.
 """
+import json
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends
@@ -24,6 +25,20 @@ from db.database import get_db
 from db.models import DealOutcome, Lead, LeadScoreTier, LeadStatus
 from modules.deal_value import outcome_counts, summarise_deal_values
 from schemas import StatsOut
+
+
+def _json_list(value):
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return value
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+        except ValueError:
+            return []
+        return parsed if isinstance(parsed, list) else []
+    return []
 
 router = APIRouter(prefix="/api/stats", tags=["stats"])
 
@@ -87,6 +102,9 @@ def get_stats(db: Session = Depends(get_db)):
     # checked yet (=== None). A not-yet-checked lead must never inflate
     # these counts — that would be exactly the false claim this whole
     # three-state model exists to prevent.
+    issue_not_checked = (
+        db.query(func.count(Lead.id)).filter(active, Lead.has_website.is_(None)).scalar() or 0
+    )
     issue_no_website = (
         db.query(func.count(Lead.id)).filter(active, Lead.has_website.is_(False)).scalar() or 0
     )
@@ -100,6 +118,45 @@ def get_stats(db: Session = Depends(get_db)):
         .scalar()
         or 0
     )
+
+    # Counts derived from stored findings / tool notes (same meanings as the Ledger issue filters).
+    issue_no_viewport = issue_page_error = issue_js_errors = 0
+    issue_slow_lcp = issue_layout_shift = issue_blocking_time = 0
+    issue_accessibility = issue_seo = issue_page_errors = 0
+    issue_partly_unchecked = 0
+    finding_rows = db.query(Lead.assessment_findings, Lead.assessment_tool_notes).filter(active).all()
+    for findings_raw, notes_raw in finding_rows:
+        if _json_list(notes_raw):
+            issue_partly_unchecked += 1
+        seen_ids = set()
+        seen_cats = set()
+        for f in _json_list(findings_raw):
+            if not isinstance(f, dict):
+                continue
+            fid = f.get("id")
+            cat = f.get("category")
+            if fid:
+                seen_ids.add(fid)
+            if cat:
+                seen_cats.add(cat)
+        if "no_viewport" in seen_ids:
+            issue_no_viewport += 1
+        if "page_error" in seen_ids:
+            issue_page_error += 1
+        if "js_errors" in seen_ids:
+            issue_js_errors += 1
+        if "slow_lcp" in seen_ids:
+            issue_slow_lcp += 1
+        if "layout_shift" in seen_ids:
+            issue_layout_shift += 1
+        if "blocking_time" in seen_ids:
+            issue_blocking_time += 1
+        if "accessibility" in seen_cats:
+            issue_accessibility += 1
+        if "seo" in seen_cats:
+            issue_seo += 1
+        if "error" in seen_cats:
+            issue_page_errors += 1
 
     app_settings = get_app_settings(db)
     followup_cutoff = datetime.utcnow() - timedelta(days=app_settings.follow_up_reminder_days)
@@ -149,10 +206,21 @@ def get_stats(db: Session = Depends(get_db)):
         by_status=by_status,
         by_country=by_country,
         by_industry=by_industry,
+        issue_not_checked=issue_not_checked,
         issue_no_website=issue_no_website,
         issue_no_ssl=issue_no_ssl,
         issue_mobile_fail=issue_mobile_fail,
+        issue_no_viewport=issue_no_viewport,
+        issue_page_error=issue_page_error,
+        issue_js_errors=issue_js_errors,
+        issue_page_errors=issue_page_errors,
         issue_low_performance=issue_low_performance,
+        issue_slow_lcp=issue_slow_lcp,
+        issue_layout_shift=issue_layout_shift,
+        issue_blocking_time=issue_blocking_time,
+        issue_accessibility=issue_accessibility,
+        issue_seo=issue_seo,
+        issue_partly_unchecked=issue_partly_unchecked,
         needs_followup_count=needs_followup_count,
         by_outcome=by_outcome,
         win_rate=win_rate,

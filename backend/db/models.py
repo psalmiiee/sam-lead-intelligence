@@ -268,6 +268,9 @@ class AppSettings(Base):
     locationiq_api_key = Column(String, nullable=True)
     pagespeed_api_key = Column(String, nullable=True)
     hunter_api_key = Column(String, nullable=True)
+    # Brave Search — finds a candidate website for leads that were saved
+    # with no URL at all (see modules/website_lookup.py).
+    brave_search_api_key = Column(String, nullable=True)
 
     sender_name = Column(String, nullable=True)
     # The user's own business name, printed on the audit report and the

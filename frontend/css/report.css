@@ -6,8 +6,8 @@
 
 :root {
   --report-text: #111827;
-  --report-text-muted: #6b7280;
-  --report-text-faint: #9ca3af;
+  --report-text-muted: #4b5563;
+  --report-text-faint: #6b7280;
   --report-border: #e5e7eb;
   --report-bg-page: #f9fafb;
   --report-bg-panel: #f9fafb;
@@ -34,7 +34,7 @@ body.report-body {
   background: var(--report-bg-page);
   color: var(--report-text);
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
@@ -315,7 +315,7 @@ body.report-body {
   width: 100%;
   text-align: center;
   padding: 3rem 1rem;
-  color: #6b7280;
+  color: #4b5563;
 }
 
 /* ---------------- Screenshot figure + include toggle (append to report.css) ---------------- */

@@ -11,6 +11,10 @@
     rel="stylesheet"
   />
   <link rel="stylesheet" href="css/styles.css" />
+  <script>
+    (function(){try{var t=localStorage.getItem("leadintel-theme")||"light";document.documentElement.setAttribute("data-theme",t);}catch(e){document.documentElement.setAttribute("data-theme","light");}})();
+  </script>
+
 </head>
 <body>
   <div class="app-shell">
@@ -29,6 +33,7 @@
         <a href="config.html">Config</a>
       </nav>
       <div class="sidebar-footer">
+        <button id="themeToggleBtn" type="button" class="btn btn-secondary" style="height:24px; padding:0 0.5rem; font-size:0.625rem; margin-bottom:0.5rem;">Switch to dark theme</button><br />
         AUTOMATION: MANUAL TRIGGER ONLY<br />
         NO AUTO-SEND — DRAFTS ONLY
       </div>
@@ -79,14 +84,6 @@
               <option value="pet services">Pet Services</option>
               <option value="financial services">Financial Services</option>
               <option value="education & training">Education & Training</option>
-            </select>
-          </span>
-          <span class="filter-pill">
-            SCORE ≥:
-            <select id="scoreFilter">
-              <option value="">ANY</option>
-              <option value="60">60 (High)</option>
-              <option value="30">30 (Medium+)</option>
             </select>
           </span>
           <span class="filter-pill">
@@ -199,16 +196,16 @@
  <button type="button" class="btn btn-secondary" id="closeRefreshBtn" style="height:24px;">×</button>
  </div>
  <p class="config-note" style="margin:0;">
- Re-runs the website checks only — SSL, mobile, Google's four scores and the screenshot — using the latest scanning rules. Company name, phone and address are left alone. Leads with no saved website address are skipped, so "not checked" never becomes "confirmed no website".
+ Re-runs the website checks only — SSL, mobile, Google's four scores and the screenshot — using the latest scanning rules. Company name, phone and address are left alone. Leads with no saved address stay untouched unless you ask for a web lookup below.
  </p>
  <p class="config-note warning" style="margin:0;">
- The issue is copied from the Ledger when you open this panel, and you can change it here. Each lead needs a real PageSpeed measurement, often 30 seconds or more. Around 200 leads can take hours — pick one issue below to run a smaller batch. Keep this tab open until it finishes.
+ The issue and your current Ledger filters (country, industry, status) are copied from the Ledger when you open this panel. You can change the issue here. Each lead needs a real PageSpeed measurement, often 30 seconds or more. Around 200 leads can take hours — pick one issue below to run a smaller batch. Keep this tab open until it finishes.
  </p>
  <div class="discover-panel-grid" style="grid-template-columns:1fr;">
  <div class="field">
  <label for="refreshIssueSelect">Re-check</label>
  <select id="refreshIssueSelect">
- <option value="">All leads with a saved website</option>
+ <option value="">All matching leads with a saved website</option>
  <option value="not_checked">Website Not Checked</option>
  <option value="no_website">No Website Found</option>
  <option value="no_ssl">No Valid SSL</option>
@@ -226,8 +223,27 @@
  <option value="partly_unchecked">Partly Unchecked</option>
  </select>
  </div>
+ <div class="field">
+ <label class="checkbox-label" for="refreshDiscoverMissing">
+ <input type="checkbox" id="refreshDiscoverMissing" />
+ Look up missing websites on the web (uses Brave Search quota)
+ </label>
+ <p class="config-note" style="margin:4px 0 0;">
+ Only for leads with no saved address. A found URL is saved only after the live website check confirms it.
+ </p>
  </div>
- <p id="refreshProgress" class="config-note warning hidden" style="margin:0;">Refreshing… this may take several minutes. Keep this tab open.</p>
+ </div>
+ <div id="refreshProgress" class="config-note hidden" style="margin:0;" aria-live="polite">
+  <div style="display:flex; justify-content:space-between; gap:0.75rem; flex-wrap:wrap;">
+    <strong id="refreshProgressTitle">Refresh in progress</strong>
+    <span id="refreshProgressPercent">0%</span>
+  </div>
+  <div style="height:8px; background:var(--surface-3); border:1px solid var(--hairline); border-radius:999px; overflow:hidden; margin:0.5rem 0;">
+    <div id="refreshProgressBar" style="height:100%; width:0%; background:var(--accent-primary); transition:width 0.25s ease;"></div>
+  </div>
+  <div id="refreshProgressDetail">Preparing… keep this tab open.</div>
+  <div id="refreshProgressEta" style="margin-top:0.25rem; color:var(--text-secondary);">Estimated time remaining: calculating…</div>
+</div>
  <div id="refreshReport" class="config-note hidden" style="margin:0; white-space:pre-line;" aria-live="polite"></div>
  <div style="display:flex; gap:var(--space-sm); align-self:flex-start;">
  <button type="submit" class="btn btn-primary" id="refreshConfirmBtn">CONFIRM REFRESH</button>
@@ -283,5 +299,6 @@
   <script src="js/shared.js"></script>
   <script src="js/api.js"></script>
   <script src="js/dashboard.js"></script>
+      <script src="js/theme.js?v=1795087217"></script>
 </body>
 </html>

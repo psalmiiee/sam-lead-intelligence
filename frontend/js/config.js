@@ -58,6 +58,13 @@ const KEY_ROWS = [
     pillId: "hunterStatusPill",
     actionId: "hunterKeyAction",
   },
+  {
+    key: "brave_search_api_key",
+    maskedField: "brave_search_key_masked",
+    configuredField: "brave_search_configured",
+    pillId: "braveSearchStatusPill",
+    actionId: "braveSearchKeyAction",
+  },
 ];
 
 function renderKeyRow(row, config) {

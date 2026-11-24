@@ -35,7 +35,7 @@ body.proposal-body {
   max-width: 520px;
   text-align: center;
   padding: 3rem 1rem;
-  color: #6b7280;
+  color: #4b5563;
 }
 
 .proposal-state a,
@@ -153,7 +153,7 @@ body.proposal-body {
 }
 
 .proposal-byline {
-  color: #6b7280;
+  color: #4b5563;
   font-size: 0.8125rem;
   padding-bottom: 1rem;
   border-bottom: 1px solid #e5e7eb;

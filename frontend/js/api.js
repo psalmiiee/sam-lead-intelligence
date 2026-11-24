@@ -68,12 +68,24 @@ const Api = {
 
   reassessLead: (id) => apiRequest(`/api/leads/${id}/reassess`, { method: "POST" }),
 
-	refreshAllLeads: (issue) => {
+	refreshAllLeads: (issueOrOptions, discoverMissing = false) => {
+		const opts =
+			issueOrOptions && typeof issueOrOptions === "object"
+				? issueOrOptions
+				: { issue: issueOrOptions, discover_missing: discoverMissing };
 		const params = new URLSearchParams();
-		if (issue) params.set("issue", issue);
+		if (opts.issue) params.set("issue", opts.issue);
+		if (opts.country) params.set("country", opts.country);
+		if (opts.industry) params.set("industry", opts.industry);
+		if (opts.status) params.set("status", opts.status);
+		if (opts.discover_missing) params.set("discover_missing", "true");
 		const qs = params.toString();
 		return apiRequest(`/api/leads/refresh-all${qs ? `?${qs}` : ""}`, { method: "POST" });
 	},
+
+	getRefreshProgress: () => apiRequest("/api/leads/refresh-all/progress"),
+
+	cancelRefresh: () => apiRequest("/api/leads/refresh-all/cancel", { method: "POST" }),
 
   deleteLead: (id) => apiRequest(`/api/leads/${id}`, { method: "DELETE" }),
 

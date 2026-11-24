@@ -11,6 +11,10 @@
     rel="stylesheet"
   />
   <link rel="stylesheet" href="css/styles.css" />
+  <script>
+    (function(){try{var t=localStorage.getItem("leadintel-theme")||"light";document.documentElement.setAttribute("data-theme",t);}catch(e){document.documentElement.setAttribute("data-theme","light");}})();
+  </script>
+
 </head>
 <body>
   <div class="app-shell">
@@ -29,6 +33,7 @@
         <a href="config.html" class="active">Config</a>
       </nav>
       <div class="sidebar-footer">
+        <button id="themeToggleBtn" type="button" class="btn btn-secondary" style="height:24px; padding:0 0.5rem; font-size:0.625rem; margin-bottom:0.5rem;">Switch to dark theme</button><br />
         AUTOMATION: MANUAL TRIGGER ONLY<br />
         NO AUTO-SEND — DRAFTS ONLY
       </div>
@@ -79,6 +84,15 @@
             </div>
             <span class="status-pill" id="hunterStatusPill"></span>
             <div class="key-row-action" id="hunterKeyAction"></div>
+          </div>
+
+          <div class="key-row">
+            <div class="key-row-info">
+              <span class="key-name">Brave Search</span>
+              <span class="key-desc">Optional. Lets Refresh find a real website for leads saved with no URL. Free API key from the Brave Search API dashboard</span>
+            </div>
+            <span class="status-pill" id="braveSearchStatusPill"></span>
+            <div class="key-row-action" id="braveSearchKeyAction"></div>
           </div>
         </section>
 
@@ -181,5 +195,6 @@
   <script src="js/shared.js"></script>
   <script src="js/api.js"></script>
   <script src="js/config.js"></script>
+      <script src="js/theme.js?v=1795087217"></script>
 </body>
 </html>

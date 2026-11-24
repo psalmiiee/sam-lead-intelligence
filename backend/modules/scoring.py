@@ -81,7 +81,7 @@ def score_lead(
     """
     factors: list[dict] = []
 
-    if not has_website:
+    if has_website is False:
         factors.append(
             {
                 "reason": "No website found — full build opportunity",

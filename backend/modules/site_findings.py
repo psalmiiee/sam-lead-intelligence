@@ -135,7 +135,6 @@ BINARY_FINDINGS = [
 # return. When absent, that is recorded as a tool note so the user knows the
 # check simply did not happen — rather than silently assuming the site passed.
 MISSING_AUDIT_NOTES = {
-    "viewport": "Mobile viewport could not be measured by Lighthouse this run.",
     "tap-targets": "Tap-target size could not be measured — Lighthouse no longer reports this audit.",
     "font-size": "Legible font size could not be measured — Lighthouse no longer reports this audit.",
 }

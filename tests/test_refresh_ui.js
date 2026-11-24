@@ -72,7 +72,7 @@ function runPage(options = {}) {
     if (method === "GET" && url.startsWith("/api/leads")) return jsonResponse(200, []);
     if (method === "POST" && url.startsWith("/api/leads/refresh-all")) {
       if (options.refreshError) return jsonResponse(500, { detail: options.refreshError });
-      return jsonResponse(200, REFRESH_RESULT);
+      return jsonResponse(200, options.refreshResult || REFRESH_RESULT);
     }
     return jsonResponse(404, { detail: `no fake route for ${method} ${url}` });
   }
@@ -191,7 +191,7 @@ async function main() {
     );
   }
 
-  console.log("\n=== 4. Confirm sends the panel's own issue, with no Ledger filter ===");
+  console.log("\n=== 4. Confirm sends the panel's own issue, with no extra Ledger filter params when none set ===");
   {
     await el(page, "refreshAllBtn").fire("click");
     el(page, "issueFilter").value = "needs_followup";
@@ -208,7 +208,7 @@ async function main() {
     check(posts.length === 1, `exactly one POST (got ${posts.length})`);
     check(
       posts[0] && posts[0].url === "/api/leads/refresh-all",
-      `no query string for all leads (got ${posts[0] && posts[0].url})`
+      `no query string when no ledger scope/issue selected (got ${posts[0] && posts[0].url})`
     );
     check(
       !posts.some((c) => c.url.includes("needs_followup")),
@@ -223,7 +223,32 @@ async function main() {
       "toast reports the refreshed count"
     );
     check(el(page, "refreshConfirmBtn").disabled === false, "Confirm is re-enabled afterwards");
-    check(el(page, "refreshProgress").classList.contains("hidden"), "progress note is hidden afterwards");
+    check(!el(page, "refreshProgress").classList.contains("hidden"), "progress note remains visible to show completion");
+    check(el(page, "refreshProgressDetail").textContent.includes("Refresh complete"), "progress detail reports completion");
+  }
+
+  console.log("\n=== 4b. Ledger country/industry/status scope is sent with the refresh ===");
+  {
+    const scoped = runPage();
+    await settle();
+    const refreshSelect = el(scoped, "refreshIssueSelect");
+    refreshSelect.options = parseOptions(read("frontend/index.html"), "refreshIssueSelect").map((o) => ({ value: o.value }));
+    el(scoped, "issueFilter").value = "partly_unchecked";
+    el(scoped, "countryFilter").value = "GB";
+    el(scoped, "industryFilter").value = "retail";
+    el(scoped, "statusFilter").value = "New";
+    await el(scoped, "refreshAllBtn").fire("click");
+    el(scoped, "refreshIssueSelect").value = "partly_unchecked";
+    el(scoped, "refreshIssueSelect").selectedOptions = [{ textContent: "Partly Unchecked" }];
+    await el(scoped, "refreshPanel")._listeners.submit[0]({ preventDefault() {} });
+    await settle();
+    const post = scoped.fetchCalls.find((c) => c.method === "POST" && c.url.startsWith("/api/leads/refresh-all"));
+    check(post && post.url.includes("issue=partly_unchecked"), "issue included", post && post.url);
+    check(post && post.url.includes("country=GB"), "country included", post && post.url);
+    check(post && post.url.includes("industry=retail"), "industry included", post && post.url);
+    check(post && post.url.includes("status=New"), "status included", post && post.url);
+    const report = el(scoped, "refreshReport").textContent;
+    check(report.includes("GB / retail / New"), "report names the Ledger scope", report);
   }
 
   console.log("\n=== 5. A chosen issue is passed through as the query parameter ===");
@@ -241,6 +266,27 @@ async function main() {
     check(
       el(page, "refreshReport").textContent.includes('"Marked: No Valid SSL"'),
       "report names the selected scope"
+    );
+  }
+
+  console.log("\n=== 5b. Missing-website lookup is opt-in and reported honestly ===");
+  {
+    const page = runPage({
+      refreshResult: { ...REFRESH_RESULT, discovered: 2 },
+    });
+    await settle();
+    el(page, "issueFilter").value = "no_website";
+    await el(page, "refreshAllBtn").fire("click");
+    check(el(page, "refreshDiscoverMissing").checked === true, "No Website Found enables web lookup by default");
+    check(!el(page, "refreshPanel").classList.contains("hidden"), "refresh panel is visible");
+
+    await el(page, "refreshPanel")._listeners.submit[0]({ preventDefault() {} });
+    await settle();
+    const post = page.fetchCalls.find((c) => c.method === "POST" && c.url.startsWith("/api/leads/refresh-all"));
+    check(post && post.url.includes("discover_missing=true"), "Confirm sends the discover_missing flag", post && post.url);
+    check(
+      el(page, "refreshReport").textContent.includes("2 website(s) found on the web and verified"),
+      "report names websites actually discovered"
     );
   }
 

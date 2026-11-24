@@ -67,7 +67,7 @@ const FIX_LIBRARY = {
     why:
       "Visitors on phones leave slow pages before they finish loading, which costs enquiries, and page speed is part of how Google evaluates a site (Core Web Vitals). Google rates a Largest Contentful Paint of 2.5 seconds or less as good.",
     steps: [
-      "Run the page through pagespeed.web.dev — its Opportunities list names the exact files and fixes for this specific site. This tool only stores the overall score.",
+      "Run the page through pagespeed.web.dev — its Opportunities list names the exact files and fixes for this specific site. This tool records the measured vitals and category scores, but not that full per-file breakdown.",
       "Images are the usual culprit: resize them to the size they're actually shown, compress them, serve modern formats (WebP or AVIF), and lazy-load images below the first screen.",
       "Remove or delay what isn't needed on first load — chat widgets, sliders, trackers, unused fonts and plugins — and defer non-essential JavaScript and CSS.",
       "Turn on caching and compression (gzip or Brotli), and consider a CDN.",
@@ -112,7 +112,7 @@ const FIX_LIBRARY = {
     why:
       "Part of the page is loaded over an insecure connection. Browsers can mark the whole page 'Not secure' because of it, which undermines trust exactly when a visitor is deciding whether to contact the business.",
     steps: [
-      "Give the site a valid HTTPS certificate first — if there is none, fix that before anything else.",
+      "Make sure the site loads fully over `https://` with a valid certificate. If the certificate is missing or broken, fix that before anything else.",
       "Then find the insecure items: in Chrome press F12, open the Console, and look for 'Mixed Content' warnings. Each one names a file loaded over `http://`.",
       "Update those addresses to `https://`, or to a relative path if the file is on the same site.",
       "Common culprits are old image links inside post content, a hard-coded `http://` in a theme setting, or a third-party widget without HTTPS support.",

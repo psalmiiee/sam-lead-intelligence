@@ -1,20 +1,23 @@
 import asyncio
 import json
+import time
 
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from db.config_service import get_app_settings
 from db.database import commit_or_rollback, get_db
 from db.models import DecisionMaker, DealOutcome, Lead, LeadActivity, LeadStatus, SuppressionEntry
-from modules import discovery, enrichment, outreach, scoring, site_assessment
+from modules import discovery, enrichment, outreach, scoring, site_assessment, website_lookup
 from modules.discovery import DiscoveryNotConfigured, DiscoveryRequestFailed
 from modules.enrichment import EnrichmentFailed, EnrichmentNotConfigured
 from modules.outreach import OutreachComplianceNotConfigured
 from modules.screenshots import decode_data_uri
 from modules.urls import normalize_website_url
+from modules.website_lookup import SearchFailed, SearchNotConfigured
 from schemas import ActivityOut, BulkLeadIds, BulkStatusUpdate, DecisionMakerUpdate, DiscoverRequest, LeadOut, LeadUpdate
 
 
@@ -519,6 +522,7 @@ async def _store_assessment(
  *,
  log_prefix: str,
  run_enrichment: bool = True,
+ candidate_url: str | None = None,
 ) -> tuple[int | None, bool | None]:
  """
  Runs the real website check and saves every result as one unit.
@@ -529,17 +533,23 @@ async def _store_assessment(
  confirmed this business has no website" path, which a bulk run must
  never take on an unchecked lead.
  """
- if lead.website_url:
-  cleaned = normalize_website_url(lead.website_url)
+ # A discovered URL is only written to the lead if the live check below
+ # confirms it. A dead search result must not overwrite a real,
+ # human-confirmed "no website" state with an unverified URL.
+ target_url = candidate_url or lead.website_url
+ if target_url:
+  cleaned = normalize_website_url(target_url)
   if cleaned is None:
-   raise ValueError("The saved website address isn't valid. Fix it above and try again.")
-  lead.website_url = cleaned
+   raise ValueError("The website address isn't valid. Fix it above and try again.")
+  target_url = cleaned
 
  assessment = await site_assessment.assess_website(
-  lead.website_url,
+  target_url,
   pagespeed_api_key=app_settings.pagespeed_api_key,
   request_delay=app_settings.request_delay_seconds,
  )
+ if candidate_url and assessment["has_website"]:
+  lead.website_url = target_url
  # The score is built from Google's own category scores. The old
  # per-finding weights (score_no_website / score_low_performance /
  # score_mobile_fail / score_no_ssl) are gone: one of them depended on an
@@ -674,6 +684,21 @@ async def reassess_lead(lead_id: int, db: Session = Depends(get_db)):
 # long time. This lock stops a double-click starting a second run against
 # the same database while the first one is still writing.
 _refresh_lock = asyncio.Lock()
+_refresh_cancel_requested = False
+_refresh_progress = {
+    "running": False,
+    "done": False,
+    "cancelled": False,
+    "total": 0,
+    "processed": 0,
+    "refreshed": 0,
+    "discovered": 0,
+    "failed": 0,
+    "skipped": 0,
+    "current": None,
+    "error": None,
+    "started_at": None,
+}
 
 # Test seam: the standalone test records sleeps instead of really waiting.
 _sleep = asyncio.sleep
@@ -686,24 +711,61 @@ def _short_error(exc: Exception, limit: int = 240) -> str:
  return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-async def _refresh_one_lead(lead: Lead, db: Session, app_settings) -> dict:
+async def _refresh_one_lead(
+ lead: Lead, db: Session, app_settings, *, discover_missing: bool = False
+ ) -> dict:
  """Re-check one lead; one bad lead must not stop the rest of the batch."""
+ candidate = None
  if not (lead.website_url or "").strip():
   # assess_website(None) means "a human confirmed there is no website".
-  # Calling it here would silently turn "not checked" into a false claim.
-  return {
-   "lead_id": lead.id,
-   "company_name": lead.company_name,
-   "status": "skipped",
-   "reason": "No saved website address — skipped so a blank URL is never "
-   "treated as a confirmed no-website result.",
-  }
-
+  # Never take that path in a bulk run. With discover_missing the tool first
+  # searches the open web for a real URL; a search hit alone is not proof.
+  if not discover_missing:
+   return {
+    "lead_id": lead.id,
+    "company_name": lead.company_name,
+    "status": "skipped",
+    "reason": "No saved website address — skipped so a blank URL is never "
+    "treated as a confirmed no-website result.",
+   }
+  try:
+   candidate = await website_lookup.find_website(
+    lead.company_name,
+    lead.city,
+    lead.country,
+    getattr(app_settings, "brave_search_api_key", None),
+   )
+  except SearchNotConfigured as exc:
+   return {
+    "lead_id": lead.id,
+    "company_name": lead.company_name,
+    "status": "skipped",
+    "reason": str(exc),
+   }
+  except SearchFailed as exc:
+   return {
+    "lead_id": lead.id,
+    "company_name": lead.company_name,
+    "status": "failed",
+    "error": f"Website lookup failed: {_short_error(exc)}",
+   }
+  if not candidate:
+   return {
+    "lead_id": lead.id,
+    "company_name": lead.company_name,
+    "status": "skipped",
+    "reason": "Web search found no matching website for this business — "
+    "its confirmed no-website state was left untouched.",
+   }
  try:
   score, has_website = await _store_assessment(
    lead, db, app_settings,
-   log_prefix="Refresh-all reassessed",
+   log_prefix=(
+    "Refresh-all found website" if candidate
+    else "Refresh-all reassessed"
+   ),
    run_enrichment=False,
+   candidate_url=candidate,
   )
  except HTTPException:
   # A failed save is a database problem for the whole batch, not one
@@ -730,28 +792,75 @@ async def _refresh_one_lead(lead: Lead, db: Session, app_settings) -> dict:
    "status": "failed",
    "error": error,
   }
-
+ if candidate and has_website is not True:
+  return {
+   "lead_id": lead.id,
+   "company_name": lead.company_name,
+   "status": "failed",
+   "error": "Search found a candidate site, but the live check did not confirm it; "
+   "no unverified URL was saved.",
+  }
  return {
   "lead_id": lead.id,
   "company_name": lead.company_name,
-  "status": "refreshed",
+  "status": "discovered" if candidate else "refreshed",
+  "website_url": candidate,
   "score": score,
   "has_website": has_website,
  }
 
+def _reset_refresh_progress():
+ _refresh_progress.update({
+  "running": False, "done": False, "cancelled": False, "total": 0, "processed": 0,
+  "refreshed": 0, "discovered": 0, "failed": 0, "skipped": 0,
+  "current": None, "error": None, "started_at": None,
+ })
+
+
+def _update_refresh_counts(results: list[dict]):
+ _refresh_progress["processed"] = len(results)
+ _refresh_progress["refreshed"] = sum(r["status"] in ("refreshed", "discovered") for r in results)
+ _refresh_progress["discovered"] = sum(r["status"] == "discovered" for r in results)
+ _refresh_progress["failed"] = sum(r["status"] == "failed" for r in results)
+ _refresh_progress["skipped"] = sum(r["status"] == "skipped" for r in results)
+
+
+@router.get("/refresh-all/progress")
+def get_refresh_progress():
+ """Progress for the current or most recent refresh run (polled by the UI)."""
+ return dict(_refresh_progress)
+
+
+@router.post("/refresh-all/cancel")
+def cancel_refresh_all():
+ """Request the running refresh to stop after the current lead finishes."""
+ global _refresh_cancel_requested
+ if not _refresh_progress.get("running"):
+  return {"ok": True, "running": False, "message": "No refresh is running."}
+ _refresh_cancel_requested = True
+ return {"ok": True, "running": True, "message": "Cancellation requested. The refresh will stop after the current lead."}
+
 
 @router.post("/refresh-all")
-async def refresh_all_leads(issue: str | None = None, db: Session = Depends(get_db)):
+async def refresh_all_leads(
+ issue: str | None = None,
+ country: str | None = None,
+ industry: str | None = None,
+ status: str | None = None,
+ discover_missing: bool = False,
+ db: Session = Depends(get_db),
+):
  """
  Re-run the real website assessment on existing leads, in id order.
  Useful after the scanning logic has changed — this confirms whether
  previous findings are still true. Soft-deleted leads are never touched.
 
- `issue` accepts the same filters as the Ledger, so a
- full ~200-lead refresh can be split into smaller sessions. Leads with
- no saved website address are reported as skipped: re-checking them
- would require inventing a URL, and a blank URL is a human confirmation
- of absence, not something a bulk job may infer.
+ `issue`, `country`, `industry` and `status` accept the same filters as the
+ Ledger, so a refresh follows the view the user is looking at and a full run
+ can be split into smaller batches. Leads with no saved URL are skipped
+ unless `discover_missing` is set, which searches the open web for a real
+ candidate and only saves it after the normal website check confirms it. No
+ URL is ever guessed.
 
  Each lead is saved on its own, so one failure cannot roll back earlier
  results. The configured delay is observed between attempted leads.
@@ -765,31 +874,78 @@ async def refresh_all_leads(issue: str | None = None, db: Session = Depends(get_
  try:
   app_settings = get_app_settings(db)
   query = db.query(Lead).filter(Lead.deleted_at.is_(None))
+  if country:
+   query = query.filter(Lead.country == country.upper())
+  if industry:
+   query = query.filter(func.lower(Lead.industry) == industry.lower())
+  if status:
+   try:
+    status_enum = LeadStatus(status)
+   except ValueError as exc:
+    raise HTTPException(status_code=400, detail=f"Invalid status: {status}") from exc
+   query = query.filter(Lead.status == status_enum)
   if issue:
    query = apply_issue_filter(query, issue, db, allow_followup=False)
 
   leads = query.order_by(Lead.id.asc()).all()
   delay = max(0.0, float(app_settings.request_delay_seconds or 0))
-  attempted_total = sum(1 for lead in leads if (lead.website_url or "").strip())
+  has_search_key = bool(getattr(app_settings, "brave_search_api_key", None))
+  attempted_total = sum(
+   1 for lead in leads
+   if (lead.website_url or "").strip() or (discover_missing and has_search_key)
+  )
+  global _refresh_cancel_requested
+  _refresh_cancel_requested = False
+  _reset_refresh_progress()
+  _refresh_progress.update({
+   "running": True, "done": False, "cancelled": False, "total": len(leads), "started_at": time.time(),
+  })
   attempted = 0
 
   results: list[dict] = []
-  for lead in leads:
-   result = await _refresh_one_lead(lead, db, app_settings)
-   results.append(result)
-   if result["status"] != "skipped":
-    attempted += 1
-    # Space out the real external calls. This sleeps INSIDE the loop and
-    # never after the last attempted lead — putting it outside meant it
-    # never ran at all. Skipped leads make no network calls.
-    if attempted < attempted_total:
-     await _sleep(delay)
+  cancelled = False
+  try:
+   for lead in leads:
+    if _refresh_cancel_requested:
+     cancelled = True
+     _refresh_progress["cancelled"] = True
+     break
+    _refresh_progress["current"] = lead.company_name
+    result = await _refresh_one_lead(
+     lead, db, app_settings, discover_missing=discover_missing
+    )
+    results.append(result)
+    _update_refresh_counts(results)
+    # A no-website lead with the lookup enabled still makes a real Brave call
+    # even when the answer is "no match" (reported as skipped). Count it,
+    # but only sleep between calls and never after the final one.
+    makes_call = bool((lead.website_url or "").strip()) or (
+     discover_missing and has_search_key
+    )
+    if makes_call:
+     attempted += 1
+     if attempted < attempted_total:
+      await _sleep(delay)
+    if _refresh_cancel_requested:
+     cancelled = True
+     _refresh_progress["cancelled"] = True
+     break
+  except Exception as exc:
+   _refresh_progress["error"] = _short_error(exc)
+   raise
+  finally:
+   _refresh_progress["running"] = False
+   _refresh_progress["done"] = True
+   _refresh_progress["current"] = None
+   _refresh_progress["cancelled"] = cancelled
 
   return {
    "total": len(leads),
-   "refreshed": sum(r["status"] == "refreshed" for r in results),
+   "refreshed": sum(r["status"] in ("refreshed", "discovered") for r in results),
+   "discovered": sum(r["status"] == "discovered" for r in results),
    "failed": sum(r["status"] == "failed" for r in results),
    "skipped": sum(r["status"] == "skipped" for r in results),
+   "cancelled": cancelled,
    "results": results,
   }
  finally:
@@ -914,6 +1070,10 @@ async def discover_leads(payload: DiscoverRequest, db: Session = Depends(get_db)
         dm = DecisionMaker(linkedin_search_url=enrichment.linkedin_search_url(item["company_name"]))
         lead.decision_makers.append(dm)
 
+        # Persist the lead row before any Hunter activity log so lead.id exists.
+        db.add(lead)
+        db.flush()
+
         try:
             found_emails = await enrichment.find_company_emails(
                 item.get("website_url"),
@@ -938,7 +1098,6 @@ async def discover_leads(payload: DiscoverRequest, db: Session = Depends(get_db)
             if best.get("position"):
                 dm.title = best["position"]
 
-        db.add(lead)
         created.append(lead)
 
     # One commit for every new lead in this scan: a failure saves none of

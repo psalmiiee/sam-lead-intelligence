@@ -108,9 +108,11 @@ class ConfigOut(BaseModel):
     locationiq_key_masked: str | None
     pagespeed_key_masked: str | None
     hunter_key_masked: str | None
+    brave_search_key_masked: str | None
     locationiq_configured: bool
     pagespeed_configured: bool
     hunter_configured: bool
+    brave_search_configured: bool
 
     sender_name: str | None
     business_name: str | None
@@ -138,6 +140,7 @@ class ConfigUpdate(BaseModel):
     locationiq_api_key: str | None = None
     pagespeed_api_key: str | None = None
     hunter_api_key: str | None = None
+    brave_search_api_key: str | None = None
 
     sender_name: str | None = None
     business_name: str | None = None
@@ -170,6 +173,17 @@ class StatsOut(BaseModel):
     issue_no_ssl: int
     issue_mobile_fail: int
     issue_low_performance: int
+    issue_not_checked: int = 0
+    issue_no_viewport: int = 0
+    issue_page_error: int = 0
+    issue_js_errors: int = 0
+    issue_page_errors: int = 0
+    issue_slow_lcp: int = 0
+    issue_layout_shift: int = 0
+    issue_blocking_time: int = 0
+    issue_accessibility: int = 0
+    issue_seo: int = 0
+    issue_partly_unchecked: int = 0
     needs_followup_count: int
 
     # Outcome tracking. Every key is always present: "Won", "Lost",

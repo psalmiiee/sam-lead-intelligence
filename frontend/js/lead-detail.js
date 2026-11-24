@@ -134,12 +134,17 @@ function renderAssessment(lead) {
 
   // Shown here so you can sanity-check it BEFORE it goes in a client report —
   // if a site blocked Google's test bot, this is where you'd notice.
+  const screenshotUrl = lead.has_screenshot
+    ? `/api/leads/${lead.id}/screenshot?v=${encodeURIComponent(lead.assessed_at || "")}`
+    : "";
   const screenshotHtml = lead.has_screenshot
     ? `<div style="margin-top:0.75rem;">
-         <img src="/api/leads/${lead.id}/screenshot?v=${encodeURIComponent(lead.assessed_at || "")}"
-              alt="Mobile view captured during the last assessment"
-              style="max-width:200px; width:100%; height:auto; border:1px solid var(--hairline); border-radius:var(--radius-sm); display:block;" />
-         <div style="color:var(--text-muted); font-size:0.6875rem; margin-top:0.25rem;">Mobile view from the last assessment. Check it looks right before including it in a report.</div>
+         <a href="${escapeHtml(screenshotUrl)}" target="_blank" rel="noopener noreferrer" title="Open full screenshot in a new tab">
+           <img src="${escapeHtml(screenshotUrl)}"
+                alt="Mobile view captured during the last assessment"
+                style="max-width:200px; width:100%; height:auto; border:1px solid var(--hairline); border-radius:var(--radius-sm); display:block; cursor:pointer;" />
+         </a>
+         <div style="color:var(--text-muted); font-size:0.6875rem; margin-top:0.25rem;">Mobile view from the last assessment. Click to open full size and check it before including it in a report.</div>
        </div>`
     : "";
 

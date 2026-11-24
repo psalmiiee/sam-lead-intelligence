@@ -1,6 +1,6 @@
 /**
  * Ledger dashboard logic. Filtering/sorting now happens server-side (the
- * backend already supports country/industry/min_score/status/issue/sort
+ * backend already supports country/industry/status/issue/sort
  * query params) — only the free-text search box stays client-side, for
  * instant-as-you-type filtering without a round trip.
  */
@@ -14,7 +14,6 @@ const els = {
 
   countryFilter: document.getElementById("countryFilter"),
   industryFilter: document.getElementById("industryFilter"),
-  scoreFilter: document.getElementById("scoreFilter"),
   statusFilter: document.getElementById("statusFilter"),
   issueFilter: document.getElementById("issueFilter"),
   sortSelect: document.getElementById("sortSelect"),
@@ -31,9 +30,15 @@ const els = {
   refreshPanel: document.getElementById("refreshPanel"),
   closeRefreshBtn: document.getElementById("closeRefreshBtn"),
   refreshIssueSelect: document.getElementById("refreshIssueSelect"),
+  refreshDiscoverMissing: document.getElementById("refreshDiscoverMissing"),
   refreshConfirmBtn: document.getElementById("refreshConfirmBtn"),
   refreshCancelBtn: document.getElementById("refreshCancelBtn"),
   refreshProgress: document.getElementById("refreshProgress"),
+  refreshProgressTitle: document.getElementById("refreshProgressTitle"),
+  refreshProgressPercent: document.getElementById("refreshProgressPercent"),
+  refreshProgressBar: document.getElementById("refreshProgressBar"),
+  refreshProgressDetail: document.getElementById("refreshProgressDetail"),
+  refreshProgressEta: document.getElementById("refreshProgressEta"),
   refreshReport: document.getElementById("refreshReport"),
 
   summaryTotal: document.getElementById("summaryTotal"),
@@ -56,12 +61,12 @@ const els = {
 
 let allLeads = []; // server-filtered/sorted result, before the client-side search box narrows it further
 let selectedIds = new Set();
+let refreshScope = { country: "", industry: "", status: "" }; // Ledger filters captured when the refresh panel opens
 
 function buildServerFilters() {
   return {
     country: els.countryFilter.value,
     industry: els.industryFilter.value,
-    min_score: els.scoreFilter.value,
     status: els.statusFilter.value,
     issue: els.issueFilter.value,
     sort: els.sortSelect.value,
@@ -261,19 +266,128 @@ async function loadStatus() {
 }
 
 
-function closeRefreshPanel() {
+let _refreshPollTimer = null;
+let _refreshStartedAtMs = 0;
+
+function stopRefreshProgressPolling() {
+  if (_refreshPollTimer != null) {
+    if (typeof clearInterval === "function") clearInterval(_refreshPollTimer);
+    if (typeof clearTimeout === "function") clearTimeout(_refreshPollTimer);
+    _refreshPollTimer = null;
+  }
+}
+
+function formatDuration(seconds) {
+  if (!isFinite(seconds) || seconds < 0) return "calculating…";
+  const s = Math.round(seconds);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  if (m < 60) return `${m}m ${r}s`;
+  const h = Math.floor(m / 60);
+  return `${h}h ${m % 60}m`;
+}
+
+function renderRefreshProgress(progress, doneMessage) {
+  if (!els.refreshProgress) return;
+  const total = Math.max(0, Number(progress.total || 0));
+  const processed = Math.min(total, Math.max(0, Number(progress.processed || 0)));
+  const percent = total > 0 ? Math.floor((processed / total) * 100) : (progress.done ? 100 : 0);
+  const elapsedSec = (Date.now() - _refreshStartedAtMs) / 1000;
+  let etaText = "Estimated time remaining: calculating…";
+  if (progress.done) {
+    etaText = `Completed in ${formatDuration(elapsedSec)}.`;
+  } else if (processed > 0 && total > 0 && processed < total) {
+    const avg = elapsedSec / processed;
+    etaText = `Estimated time remaining: ~${formatDuration(avg * (total - processed))}`;
+  } else if (total === 0) {
+    etaText = "Estimated time remaining: —";
+  }
+
+  if (els.refreshProgressBar && els.refreshProgressBar.style) {
+    els.refreshProgressBar.style.width = `${percent}%`;
+  } else if (els.refreshProgressBar && els.refreshProgressBar.setAttribute) {
+    els.refreshProgressBar.setAttribute("data-progress-width", `${percent}%`);
+  }
+  if (els.refreshProgressPercent) els.refreshProgressPercent.textContent = `${percent}%`;
+  if (els.refreshProgressTitle) {
+    const title = progress.cancelled ? "Refresh cancelled" : (progress.done ? "Refresh complete" : "Refresh in progress");
+    els.refreshProgressTitle.textContent = title;
+  }
+  if (els.refreshProgressDetail) {
+    const current = progress.current ? ` Checking: ${progress.current}.` : "";
+    const summary = `${processed} of ${total} leads processed` +
+      ` — ${progress.refreshed || 0} re-checked, ${progress.skipped || 0} skipped, ${progress.failed || 0} failed.` +
+      (progress.discovered ? ` ${progress.discovered} website(s) found.` : "");
+    els.refreshProgressDetail.textContent = (doneMessage || summary) + (progress.done || progress.cancelled ? "" : current);
+  }
+  if (els.refreshProgressEta) els.refreshProgressEta.textContent = etaText;
+}
+
+function startRefreshProgressPolling() {
+  stopRefreshProgressPolling();
+  _refreshStartedAtMs = Date.now();
+  renderRefreshProgress({ total: 0, processed: 0, running: true, done: false }, "Preparing refresh…");
+  if (!window.Api || typeof Api.getRefreshProgress !== "function") {
+    // Progress endpoint not available in this client build; final result still reports completion.
+    renderRefreshProgress({ total: 0, processed: 0, running: true, done: false }, "Refreshing… progress details unavailable, waiting for completion.");
+    return;
+  }
+  const poll = async () => {
+    try {
+      const progress = await Api.getRefreshProgress();
+      if (progress && (progress.running || progress.done || progress.total || progress.processed)) {
+        renderRefreshProgress(progress);
+      }
+    } catch (_err) {
+      // Progress is best-effort; the final POST result still reports completion/failure.
+    }
+  };
+  poll();
+  if (typeof setInterval === "function") {
+    _refreshPollTimer = setInterval(poll, 1000);
+  }
+}
+
+async function closeRefreshPanel() {
+  const inFlight = !!(els.refreshConfirmBtn && els.refreshConfirmBtn.disabled);
+  // "Cancel" should actually stop a running refresh (after the current lead),
+  // not just hide the panel while the server keeps working.
+  if (inFlight && window.Api && typeof Api.cancelRefresh === "function") {
+    showToast("Cancelling refresh — it will stop after the current lead.");
+    try {
+      await Api.cancelRefresh();
+    } catch (_err) {
+      // Best effort: if unreachable, the running request will still report when done/failed.
+    }
+    // Keep the panel visible so the running refresh can report its final/cancelled state.
+    return;
+  }
+  stopRefreshProgressPolling();
   els.refreshPanel.classList.add("hidden");
   els.refreshProgress.classList.add("hidden");
 }
 
 function openRefreshPanel() {
-  // Start from the issue the user is already viewing in the Ledger. If it is
-  // a reminder filter rather than a website issue, leave the panel on "all".
+  // Start from the issue and filters the user is already viewing in the Ledger.
+  // Country/industry/status scope is captured here so the batch matches the
+  // current view instead of the whole ledger. If the issue is a reminder-only
+  // filter rather than a website issue, leave the panel issue on "all".
   const ledgerIssue = els.issueFilter.value;
   const supported = els.refreshIssueSelect.options
     ? Array.from(els.refreshIssueSelect.options).some((option) => option.value === ledgerIssue)
     : false;
   els.refreshIssueSelect.value = supported ? ledgerIssue : "";
+  refreshScope = {
+    country: (els.countryFilter && els.countryFilter.value) || "",
+    industry: (els.industryFilter && els.industryFilter.value) || "",
+    status: (els.statusFilter && els.statusFilter.value) || "",
+  };
+  // "No Website Found" leads have no URL to re-check, so offer the web
+  // lookup by default for exactly that batch.
+  if (els.refreshDiscoverMissing) {
+    els.refreshDiscoverMissing.checked = ledgerIssue === "no_website";
+  }
 
   els.refreshReport.textContent = "";
   els.refreshReport.classList.add("hidden");
@@ -287,39 +401,78 @@ function openRefreshPanel() {
 async function handleRefreshConfirm(e) {
   e.preventDefault();
   const issue = els.refreshIssueSelect.value;
+  const discoverMissing = !!(els.refreshDiscoverMissing && els.refreshDiscoverMissing.checked);
   const selected = els.refreshIssueSelect.selectedOptions && els.refreshIssueSelect.selectedOptions[0];
-  const scope = selected ? selected.textContent : "All leads with a saved website";
+  const scopeParts = [];
+  if (refreshScope.country) scopeParts.push(refreshScope.country);
+  if (refreshScope.industry) scopeParts.push(refreshScope.industry);
+  if (refreshScope.status) scopeParts.push(refreshScope.status);
+  const scopePrefix = scopeParts.length ? `${scopeParts.join(" / ")} · ` : "";
+  const scope = scopePrefix + (selected ? selected.textContent : "All matching leads with a saved website");
 
   els.refreshConfirmBtn.disabled = true;
   els.refreshConfirmBtn.textContent = "REFRESHING...";
   els.refreshProgress.classList.remove("hidden");
-  showToast("Refresh started — keep this tab open until it finishes.");
   els.refreshReport.classList.add("hidden");
+  showToast("Refresh started — keep this tab open until it finishes.");
+  startRefreshProgressPolling();
   try {
-    const result = await Api.refreshAllLeads(issue);
+    const result = await Api.refreshAllLeads({
+      issue,
+      country: refreshScope.country,
+      industry: refreshScope.industry,
+      status: refreshScope.status,
+      discover_missing: discoverMissing,
+    });
+    const cancelled = !!(result && result.cancelled);
     const lines = [
-      `Refresh complete for "${scope}".`,
-      `${result.refreshed} re-checked, ${result.skipped} skipped, ${result.failed} failed (${result.total} selected).`,
+      cancelled ? `Refresh cancelled for "${scope}".` : `Refresh complete for "${scope}".`,
+      `${result.refreshed} re-checked, ${result.skipped} skipped, ${result.failed} failed (${result.total} selected, ${(result.results || []).length} processed).`,
     ];
+    if (result.discovered) {
+      lines.push(`${result.discovered} website(s) found on the web and verified.`);
+    }
     const failures = result.results.filter((r) => r.status === "failed").slice(0, 5);
     if (failures.length) {
       lines.push(`Failures: ${failures.map((r) => r.company_name).join(", ")}.`);
     }
     if (result.skipped) {
-      lines.push("Skipped leads had no saved website address; their no-website status was left untouched.");
+      lines.push(discoverMissing
+        ? "Skipped leads had no website found on the web; their no-website status was left untouched."
+        : "Skipped leads had no saved website address; their no-website status was left untouched.");
     }
+    // Show final state clearly before/with the final report.
+    renderRefreshProgress({
+      running: false, done: true, cancelled, total: result.total || 0, processed: (result.results || []).length,
+      refreshed: result.refreshed || 0, skipped: result.skipped || 0,
+      failed: result.failed || 0, discovered: result.discovered || 0,
+    }, cancelled
+      ? `Refresh cancelled. ${result.refreshed} re-checked, ${result.skipped} skipped, ${result.failed} failed.`
+      : `Refresh complete — 100%. ${result.refreshed} re-checked, ${result.skipped} skipped, ${result.failed} failed.`);
     els.refreshReport.textContent = lines.join("\n");
     els.refreshReport.classList.remove("hidden");
-    showToast(`Refreshed ${result.refreshed} lead(s); ${result.skipped} skipped, ${result.failed} failed.`);
+    showToast(cancelled
+      ? `Refresh cancelled — ${result.refreshed} re-checked, ${result.skipped} skipped, ${result.failed} failed.`
+      : `Refresh complete — ${result.refreshed} lead(s) re-checked, ${result.skipped} skipped, ${result.failed} failed.`);
     await loadLeads();
   } catch (err) {
+    try {
+      const progress = await Api.getRefreshProgress();
+      if (progress && (progress.processed || progress.total || progress.done)) {
+        renderRefreshProgress({ ...progress, running: false, done: true }, "Refresh stopped before completion.");
+      } else {
+        renderRefreshProgress({ running: false, done: true, total: 0, processed: 0, refreshed: 0, skipped: 0, failed: 0, discovered: 0 }, "Refresh stopped.");
+      }
+    } catch (_e) {
+      renderRefreshProgress({ running: false, done: true, total: 0, processed: 0, refreshed: 0, skipped: 0, failed: 0, discovered: 0 }, "Refresh stopped.");
+    }
     els.refreshReport.textContent = `Refresh failed: ${err.message}`;
     els.refreshReport.classList.remove("hidden");
     showToast(err.message);
   } finally {
+    stopRefreshProgressPolling();
     els.refreshConfirmBtn.disabled = false;
     els.refreshConfirmBtn.textContent = "CONFIRM REFRESH";
-    els.refreshProgress.classList.add("hidden");
   }
 }
 
@@ -407,11 +560,16 @@ async function init() {
   els.closeRefreshBtn.addEventListener("click", closeRefreshPanel);
   els.refreshCancelBtn.addEventListener("click", closeRefreshPanel);
   els.refreshPanel.addEventListener("submit", handleRefreshConfirm);
+  if (els.refreshIssueSelect && els.refreshDiscoverMissing) {
+    els.refreshIssueSelect.addEventListener("change", () => {
+      els.refreshDiscoverMissing.checked = els.refreshIssueSelect.value === "no_website";
+    });
+  }
 
   // Search stays instant/client-side; everything else re-queries the server.
   els.leadSearchInput.addEventListener("input", renderLedger);
 
-  [els.countryFilter, els.industryFilter, els.scoreFilter, els.statusFilter, els.issueFilter, els.sortSelect].forEach(
+  [els.countryFilter, els.industryFilter, els.statusFilter, els.issueFilter, els.sortSelect].forEach(
     (el) => {
       el.addEventListener("change", () => {
         selectedIds.clear(); // selection shouldn't silently carry across a different filtered set
@@ -424,7 +582,6 @@ async function init() {
     els.leadSearchInput.value = "";
     els.countryFilter.value = "";
     els.industryFilter.value = "";
-    els.scoreFilter.value = "";
     els.statusFilter.value = "";
     els.issueFilter.value = "";
     els.sortSelect.value = "score_desc";
