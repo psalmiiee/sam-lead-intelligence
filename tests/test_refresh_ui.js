@@ -129,7 +129,8 @@ async function main() {
       check(values.includes(key), `option "${key}" exists`);
     }
     check(!values.includes("needs_followup"), "Ledger-only needs_followup is not offered");
-    check(values.length === 9, `all 9 refresh issues are offered (got ${values.length})`);
+    check(values.length === 10, `all 10 refresh issues are offered (got ${values.length})`);
+    check(values.includes("site_offline"), 'option "site_offline" exists');
     const ledgerValues = parseOptions(read("frontend/index.html"), "issueFilter").map((o) => o.value);
     check(
       values.every((v) => ledgerValues.includes(v)),

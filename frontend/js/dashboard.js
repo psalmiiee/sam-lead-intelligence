@@ -97,6 +97,10 @@ function issueChipsForLead(lead) {
     const why = lead.website_own_note ? escapeHtml(lead.website_own_note) : "";
     chips.push(`<span class="issue-chip unchecked" title="${why}">NOT THEIR SITE</span>`);
   }
+  // The site is gone. Nothing else it says matters, so it leads.
+  if (hasFinding("site_offline")) {
+    chips.push(`<span class="issue-chip broken">SITE OFFLINE</span>`);
+  }
   // A page that errors is the most serious thing we can report, so it leads.
   if (hasFinding("page_error")) {
     chips.push(`<span class="issue-chip broken">PAGE ERRORS</span>`);
@@ -163,6 +167,14 @@ function pitchForLead(lead) {
 
   if (lead.has_website === false) {
     return { tag: "NEW SITE", line: "No website at all — the whole build is the pitch." };
+  }
+  // Checked before the SSL branches on purpose: when nothing answers, the
+  // certificate result is an artifact of the site being down, not a defect.
+  if (hasFinding("site_offline")) {
+    return {
+      tag: "NEW SITE",
+      line: "The address does not open at all — visitors get an error instead of the business.",
+    };
   }
   if (lead.has_ssl === false) {
     return { tag: "SSL FIX", line: "No valid certificate — Chrome shows the site as Not secure." };

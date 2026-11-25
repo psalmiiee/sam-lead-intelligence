@@ -178,6 +178,7 @@ class StatsOut(BaseModel):
     issue_not_checked: int = 0
     issue_no_viewport: int = 0
     issue_page_error: int = 0
+    issue_site_offline: int = 0
     issue_js_errors: int = 0
     issue_page_errors: int = 0
     issue_slow_lcp: int = 0

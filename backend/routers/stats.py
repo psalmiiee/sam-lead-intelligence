@@ -121,6 +121,7 @@ def get_stats(db: Session = Depends(get_db)):
 
     # Counts derived from stored findings / tool notes (same meanings as the Ledger issue filters).
     issue_no_viewport = issue_page_error = issue_js_errors = 0
+    issue_site_offline = 0
     issue_slow_lcp = issue_layout_shift = issue_blocking_time = 0
     issue_accessibility = issue_seo = issue_page_errors = 0
     issue_partly_unchecked = 0
@@ -143,6 +144,8 @@ def get_stats(db: Session = Depends(get_db)):
             issue_no_viewport += 1
         if "page_error" in seen_ids:
             issue_page_error += 1
+        if "site_offline" in seen_ids:
+            issue_site_offline += 1
         if "js_errors" in seen_ids:
             issue_js_errors += 1
         if "slow_lcp" in seen_ids:
@@ -212,6 +215,7 @@ def get_stats(db: Session = Depends(get_db)):
         issue_mobile_fail=issue_mobile_fail,
         issue_no_viewport=issue_no_viewport,
         issue_page_error=issue_page_error,
+        issue_site_offline=issue_site_offline,
         issue_js_errors=issue_js_errors,
         issue_page_errors=issue_page_errors,
         issue_low_performance=issue_low_performance,

@@ -65,7 +65,7 @@ ISSUE_FILTERS = {
 # a fast site, and disbelieve the email. A pitch has to be a defect they will
 # agree is a defect: no site, no padlock, unusable on a phone, a page that does
 # not load, or a Google mobile score under 50.
-PITCH_FINDING_IDS = {"page_error", "not_https"}
+PITCH_FINDING_IDS = {"page_error", "not_https", "site_offline"}
 
 
 def _pitchable_columns():
@@ -92,6 +92,7 @@ def _ids_with_findings(db, wanted_ids):
 # The ids are stable; the human wording lives in the HTML dropdowns only.
 FINDING_ID_ISSUES = {
     "page_error": {"page_error"},
+    "site_offline": {"site_offline"},
     "not_https": {"not_https"},
     "slow_lcp": {"slow_lcp"},
     "blocking_time": {"blocking_time"},
@@ -640,9 +641,16 @@ async def _store_assessment(
   if score is None:
    # Nothing was measurable this run. Saying "score None" would look
    # like a bug; saying "scored 0" would be a false claim.
+   offline = any(
+    f.get("id") == "site_offline" for f in (assessment.get("assessment_findings") or [])
+   )
    _log_activity(
     db, lead.id, "reassessed",
-    f"{log_prefix} — website confirmed, but Google returned no scores so it is not scored",
+    (
+     f"{log_prefix} — the website does not load, so nothing else could be measured"
+     if offline
+     else f"{log_prefix} — website confirmed, but Google returned no scores so it is not scored"
+    ),
    )
   else:
    _log_activity(

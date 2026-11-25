@@ -247,7 +247,45 @@ def make_ssl_finding():
     }
 
 
-def extract_findings(audits, has_ssl=None, has_viewport=None, viewport_note=None):
+def make_site_offline_finding(state="refused"):
+    """
+    The one finding this project can make without any measurement at all: the
+    address was opened and nothing answered.
+
+    Only two states are conclusive enough to claim:
+
+      dns_missing - the domain does not resolve anywhere. The site is gone.
+      refused     - the host exists but nothing is listening, i.e. the server
+                    is down or the hosting has lapsed.
+
+    A timeout is deliberately NOT here: a site that is merely slow would look
+    the same, and telling an owner their site is offline when it loaded for
+    them is exactly the kind of false claim this project refuses to make.
+    """
+    if state == "dns_missing":
+        detail = (
+            "The saved address no longer exists: the domain does not resolve, so the site "
+            "cannot open in any browser."
+        )
+    else:
+        detail = (
+            "The address answers the domain name but no server replies, so visitors get an "
+            "error page instead of the site."
+        )
+    return {
+        "id": "site_offline",
+        "label": "The website does not load",
+        "detail": detail,
+        "severity": "high",
+        "category": "error",
+        "count": None,
+    }
+
+
+OFFLINE_STATES = ("dns_missing", "refused")
+
+
+def extract_findings(audits, has_ssl=None, has_viewport=None, viewport_note=None, reachability=None):
     """
     Builds (findings, tool_notes) from Lighthouse audits plus the two checks
     this project runs itself.
@@ -268,6 +306,22 @@ def extract_findings(audits, has_ssl=None, has_viewport=None, viewport_note=None
     findings = []
     tool_notes = []
     audits = audits if isinstance(audits, dict) else {}
+
+    # An address nobody answers outranks everything else, and it also explains
+    # the other checks: the TLS and viewport results are artifacts of "nothing
+    # replied", not facts about the site, so they are not reported on their own.
+    offline = isinstance(reachability, dict) and reachability.get("state") in OFFLINE_STATES
+    if offline:
+        findings.append(make_site_offline_finding(reachability["state"]))
+        tool_notes.extend(reachability.get("notes") or [])
+        return findings, tool_notes
+    if isinstance(reachability, dict) and reachability.get("state") == "timeout":
+        # Could be a dead site or just a very slow one. Not a finding.
+        tool_notes.append(
+            reachability.get("notes", [""])[0]
+            if reachability.get("notes")
+            else "The site did not answer, so it could not be checked."
+        )
 
     # --- Checks this project performs directly ----------------------------
     if has_ssl is False:

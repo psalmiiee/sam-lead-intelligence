@@ -14,6 +14,7 @@ import httpx
 from modules.screenshots import extract_screenshot
 from modules.site_findings import (
     LIGHTHOUSE_CATEGORIES,
+    OFFLINE_STATES,
     extract_category_scores,
     extract_findings,
     findings_to_issue_strings,
@@ -64,7 +65,30 @@ async def assess_website(
         raise ValueError(f"Not a valid website address: {website_url!r}")
     website_url = normalized
 
-    tool_notes: list[str] = []
+    # Before anything is measured: does the address answer at all? A site that
+    # is gone makes every other check meaningless — and "the site does not
+    # load" is the strongest, most verifiable thing this tool can tell an
+    # owner, so it gets first claim on the findings.
+    reachability = await _check_reachability(website_url)
+    if reachability["state"] in OFFLINE_STATES:
+        findings, finding_notes = extract_findings({}, reachability=reachability)
+        return {
+            "has_website": True,
+            "performance_score": None,
+            "accessibility_score": None,
+            "best_practices_score": None,
+            "seo_score": None,
+            "mobile_friendly": None,
+            "has_ssl": None,
+            "has_viewport": None,
+            "assessment_issues": findings_to_issue_strings(findings),
+            "assessment_findings": findings,
+            "assessment_tool_notes": finding_notes,
+            "website_screenshot": None,
+            "site_reachability": reachability["state"],
+        }
+
+    tool_notes: list[str] = list(reachability.get("notes") or [])
     website_screenshot = None
     category_scores = {name: None for name in LIGHTHOUSE_CATEGORIES}
     mobile_friendly = None
@@ -149,6 +173,61 @@ def _ssl_context() -> ssl.SSLContext:
         # No certifi, or an unreadable bundle: still checkable, just with a
         # trust store we must be more careful about interpreting.
         return ssl.create_default_context()
+
+
+async def _check_reachability(website_url: str, timeout: float = 10.0) -> dict:
+    """
+    Opens the address once, exactly as a visitor would, and says what happened.
+
+    Returns {"state", "status", "notes"} where state is one of:
+
+      up          - the site answered (any status under 500; a 403 means it is
+                    up and simply refuses automated clients)
+      server_error- the site answered with a 5xx: it is up but broken
+      dns_missing - the domain does not resolve. The site is gone everywhere,
+                    not just from this computer.
+      refused     - the domain resolves but nothing is listening, so the
+                    server is down or the hosting has lapsed.
+      timeout     - no answer. Deliberately NOT a finding: a slow site and a
+                    dead one look identical from here.
+      unknown     - some other transport failure. Also not a finding.
+    """
+    try:
+        async with httpx.AsyncClient(
+            timeout=timeout,
+            follow_redirects=True,
+            headers={"User-Agent": "LeadGenTool/1.0 (+compliance-contact)"},
+        ) as client:
+            resp = await client.get(website_url)
+        if resp.status_code >= 500:
+            return {
+                "state": "server_error",
+                "status": resp.status_code,
+                "notes": [
+                    f"The site answered HTTP {resp.status_code}, so only part of it could be checked."
+                ],
+            }
+        return {"state": "up", "status": resp.status_code, "notes": []}
+    except httpx.TimeoutException:
+        return {
+            "state": "timeout",
+            "status": None,
+            "notes": [
+                "The site did not answer within 10 seconds — it may be slow or offline, "
+                "and that could not be decided from this computer."
+            ],
+        }
+    except httpx.ConnectError as exc:
+        message = str(exc).lower()
+        if "getaddrinfo" in message or "name or service" in message or "nodename" in message:
+            return {"state": "dns_missing", "status": None, "notes": []}
+        return {"state": "refused", "status": None, "notes": []}
+    except httpx.RequestError as exc:
+        return {
+            "state": "unknown",
+            "status": None,
+            "notes": [f"The site could not be opened ({type(exc).__name__}), so nothing was measured."],
+        }
 
 
 def _check_ssl(
