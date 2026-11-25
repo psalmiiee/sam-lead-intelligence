@@ -90,7 +90,11 @@ check(lcp["severity"] == "high", "15s LCP is rated high severity (poor)")
 link = next((f for f in findings if f["id"] == "unlabelled_links"), None)
 check(link is not None, "link-name score 0 produces an accessibility finding")
 check(link and link["count"] == 11, "the 11 links are counted from Google's own items")
-check(link and "11 instance" in link["detail"], "the count appears in the wording")
+check(link and "(11 found)" in link["detail"], "the count appears at the end of the wording")
+check(
+    link and not link["detail"].startswith("11"),
+    "the wording does not open with a raw count",
+)
 
 check(not any(f["id"] == "no_viewport" for f in findings), "no mobile finding when viewport tag is present")
 check(not any(f["id"] == "no_ssl" for f in findings), "no SSL finding when SSL is valid")
@@ -99,8 +103,21 @@ check("format" not in str(findings), "no placeholder text leaked into findings")
 
 # The dead audits must NEVER become findings, only notes.
 check(not any(f["id"] == "mobile" for f in bf), "no finding invented for the missing viewport audit")
-check(any("could not be measured" in n for n in nn), "a missing audit is reported as a tool note")
-check(any("no longer reports" in n for n in nn), "the note says Lighthouse dropped the audit")
+check(
+    any("could not be verified" in n or "could not be read" in n for n in nn),
+    "a check that genuinely did not happen is reported as a tool note",
+)
+# Audits Lighthouse has retired entirely are a fact about Google's tool, not
+# about this business. Recording a note for them made every assessed lead look
+# "partly unchecked" forever, so the filter could never empty.
+check(
+    not any("no longer reports" in n for n in nn),
+    "an audit Lighthouse no longer returns leaves no note behind",
+)
+check(
+    not any("no longer reports" in n for n in notes),
+    "a fully measured page carries no retired-audit note",
+)
 
 check(bf[0]["severity"] == "high", "findings are sorted most severe first")
 

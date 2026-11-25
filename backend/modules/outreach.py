@@ -1,3 +1,6 @@
+import re
+
+
 """
 Drafts a personalized outreach email from real assessment findings. Draft
 only — this module never sends anything. Every draft includes a compliance
@@ -18,6 +21,64 @@ class OutreachComplianceNotConfigured(Exception):
 TOOL_NOTE_PREFIXES = ("PageSpeed Insights", "Website not yet checked")
 
 
+# The email must open with the same defect the Ledger's pitch list names, not
+# whichever issue happened to be stored first. Order matches that list: a site
+# browsers call unsafe, then a broken one, then one that is wrong on phones,
+# then one that is slow. Anything else keeps its stored order.
+# Rows assessed before the count was moved to the end of the sentence still
+# carry an "11 instances found. " prefix. Rewrite it on the way into an email,
+# so the opening line never starts with a number and the count is not lost.
+_LEGACY_COUNT_PREFIX = re.compile(r"^(\d+)\s+instances?\s+found\.\s*", re.I)
+
+
+def _naturalise(issue: str) -> str:
+ match = _LEGACY_COUNT_PREFIX.match(issue)
+ if not match:
+  return issue
+ rest = _LEGACY_COUNT_PREFIX.sub("", issue).rstrip()
+ if rest.endswith("."):
+  rest = rest[:-1]
+ return f"{rest} ({match.group(1)} found)."
+
+
+_ISSUE_PRIORITY = (
+ re.compile(r"without encryption|no valid ssl|certificate", re.I),
+ re.compile(r"error response from the page", re.I),
+ re.compile(r"shrunken desktop page|no mobile viewport", re.I),
+ re.compile(r"largest contentful paint|layout shift|total blocking time", re.I),
+)
+
+
+# Wording that opens with a proper name — a metric or a protocol — keeps its
+# capital. "largest Contentful Paint" reads like a typo, not a measurement.
+_KEEP_CAPITAL = (
+ "Largest Contentful Paint",
+ "Cumulative Layout Shift",
+ "Total Blocking Time",
+ "SSL",
+ "HTTPS",
+ "Google",
+)
+
+
+def _priority_index(issue: str) -> int:
+ for rank, pattern in enumerate(_ISSUE_PRIORITY):
+  if pattern.search(issue):
+   return rank
+ return len(_ISSUE_PRIORITY)
+
+
+def _priority_issue(findings: list[str]) -> str:
+ """The problem to open the email with: the most severe, earliest wins ties."""
+ best = findings[0]
+ best_rank = _priority_index(best)
+ for issue in findings[1:]:
+  rank = _priority_index(issue)
+  if rank < best_rank:
+   best, best_rank = issue, rank
+ return best
+
+
 def _primary_issue_sentence(has_website: bool, assessment_issues: list[str] | None, company_name: str) -> str:
     if not has_website:
         return f"I noticed {company_name} doesn't currently have a website live"
@@ -31,12 +92,15 @@ def _primary_issue_sentence(has_website: bool, assessment_issues: list[str] | No
     # Only the first character is lowercased (not the whole string) so that
     # acronyms inside the finding — SSL, TTFB, LCP — don't get mangled into
     # "ssl"/"ttfb", which reads like a typo in a cold email.
-    findings = [i for i in assessment_issues if not i.startswith(TOOL_NOTE_PREFIXES)]
+    findings = [
+   _naturalise(i) for i in assessment_issues if not i.startswith(TOOL_NOTE_PREFIXES)
+  ]
     if not findings:
         return f"I took a look at {company_name}'s current website"
 
-    issue = findings[0].rstrip(".")
-    issue = (issue[0].lower() + issue[1:]) if issue else issue
+    issue = _priority_issue(findings).rstrip(".")
+    if issue and not issue.startswith(_KEEP_CAPITAL):
+        issue = issue[0].lower() + issue[1:]
     return f"I noticed something while looking at {company_name} online: {issue}"
 
 

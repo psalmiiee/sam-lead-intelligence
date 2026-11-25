@@ -362,11 +362,62 @@ async def test_new_finding_issues_are_shared_between_ledger_and_refresh():
         "partly_unchecked finds leads with tool notes but no invented findings",
     )
 
+    # The pitch list must contain only leads with a confirmed, sellable defect:
+    # a real measurement or a stored finding. An unknown ("not checked") is not
+    # a defect, and neither is a note about a check that failed to run.
+    db = fresh_db()
+    slow = add_lead(db, "Slow Ltd", url="https://slow.example", has_website=True, performance_score=31)
+    broken = add_lead(
+        db,
+        "Broken Ltd",
+        url="https://broken.example",
+        has_website=True,
+        assessment_findings=[{"id": "page_error", "category": "error"}],
+    )
+    no_site = add_lead(db, "No Site Ltd", has_website=False)
+    add_lead(db, "Fine Ltd", url="https://fine.example", has_website=True, performance_score=94)
+    add_lead(db, "Unknown Ltd", url="https://unknown.example", has_website=True)
+    add_lead(
+        db,
+        "Notes Only Ltd",
+        url="https://notes.example",
+        has_website=True,
+        performance_score=88,
+        assessment_tool_notes=["SSL certificate could not be verified from this computer."],
+    )
+    add_lead(
+        db,
+        "Tidy Ltd",
+        url="https://tidy.example",
+        has_website=True,
+        assessment_findings=[{"id": "missing_alt", "category": "accessibility"}],
+    )
+    pitched = {lead.id for lead in leads_router.list_leads(issue="pitchable", db=db)}
+    check(
+        pitched == {slow.id, broken.id, no_site.id},
+        f"pitchable holds only sellable defects (got {sorted(pitched)})",
+    )
+    check(
+        all(
+            lead.has_website is False
+            or (lead.performance_score is not None and lead.performance_score < 50)
+            or any(f.get("id") in {"page_error", "slow_lcp"} for f in (lead.assessment_findings or []))
+            for lead in leads_router.list_leads(issue="pitchable", db=db)
+        ),
+        "every pitchable lead has a confirmed defect behind it",
+    )
+
     try:
         leads_router.list_leads(issue="not_a_real_issue", db=db)
         check(False, "unknown issue is rejected by the Ledger")
     except HTTPException as exc:
         check(exc.status_code == 400, "unknown issue gets HTTP 400 from the Ledger")
+
+    try:
+        leads_router.list_leads(issue="mobile_fail", db=db)
+        check(False, "the dead mobile_fail filter is gone from the Ledger")
+    except HTTPException as exc:
+        check(exc.status_code == 400, "dead mobile_fail filter no longer resolves")
 
 
 async def test_website_discovery_for_no_website_leads():
@@ -545,6 +596,48 @@ async def test_no_website_batch_waits_only_between_real_calls():
     check(sleeps == [], "no Brave call means no pointless delay")
 
 
+async def test_reports_how_much_the_filter_cleared():
+    print("\n=== 10. The run reports what stayed in the filter ===")
+    db = fresh_db()
+    add_lead(db, "Fixed SSL Ltd", url="https://fixed.example", has_ssl=False)
+    add_lead(db, "Also Fixed Ltd", url="https://also-fixed.example", has_ssl=False)
+
+    originals = capture_originals()
+    async def assess_fixed(url, **kwargs):
+        return dict(ASSESSMENT)  # has_ssl=True: the site really does have SSL now
+
+    stubs = {}
+    settings = install_stubs(stubs, assess_fixed, [], [])
+    leads_router.get_app_settings = lambda _db: settings
+    try:
+        result = await leads_router.refresh_all_leads(issue="no_ssl", db=db)
+    finally:
+        restore(originals)
+    check(result["total"] == 2, f"both matching leads were selected (got {result['total']})")
+    check(result["cleared"] == 2, f"leads that left the filter are counted (got {result['cleared']})")
+    check(result["remaining"] == 0, f"the filtered view really is empty now (got {result['remaining']})")
+
+    # The other half of the same claim: a re-check that measures the same
+    # problem must never report the view as emptied.
+    db2 = fresh_db()
+    add_lead(db2, "Still Broken Ltd", url="https://broken.example", has_ssl=False)
+    broken = dict(ASSESSMENT, has_ssl=False)
+
+    async def assess_broken(url, **kwargs):
+        return dict(broken)
+
+    originals = capture_originals()
+    stubs2 = {}
+    settings2 = install_stubs(stubs2, assess_broken, [], [])
+    leads_router.get_app_settings = lambda _db: settings2
+    try:
+        result = await leads_router.refresh_all_leads(issue="no_ssl", db=db2)
+    finally:
+        restore(originals)
+    check(result["cleared"] == 0, f"nothing is claimed cleared when the problem is unchanged (got {result['cleared']})")
+    check(result["remaining"] == 1, f"the lead is still counted in the filter (got {result['remaining']})")
+
+
 async def main():
     print("=== Refresh-all backend regression tests ===")
     await test_skips_unchecked_leads()
@@ -555,6 +648,7 @@ async def main():
     await test_website_discovery_for_no_website_leads()
     await test_web_candidate_must_match_host_and_be_live()
     await test_no_website_batch_waits_only_between_real_calls()
+    await test_reports_how_much_the_filter_cleared()
     print(f"\n{passed} passed, {failed} failed")
     return 0 if failed == 0 else 1
 

@@ -1,4 +1,21 @@
 {
   "version": "0.0.1",
-  "configurations": []
+  "configurations": [
+    {
+      "name": "lead-intel",
+      "runtimeExecutable": "C:\\Users\\DELL\\Documents\\MY PROJECT\\lead-gen-tool\\lead-gen-tool\\backend\\venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "main:app",
+        "--reload",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8000"
+      ],
+      "cwd": "C:\\Users\\DELL\\Documents\\MY PROJECT\\lead-gen-tool\\lead-gen-tool\\backend",
+      "port": 8000
+    }
+  ]
 }

@@ -82,7 +82,7 @@ async function init() {
     }
 
     els.page.innerHTML = buildProposalHtml(buildProposalData(lead, config, new Date()), escapeHtml);
-    document.title = `Website Proposal — ${lead.company_name}`; // becomes the default PDF file name
+    document.title = `${eligibility.variant === "rebuild" ? "Website Rebuild Proposal" : "Website Proposal"} — ${lead.company_name}`; // becomes the default PDF file name
     showOnly("wrap");
     updatePlaceholderStatus();
 

@@ -77,7 +77,7 @@ async def assess_website(
 
     # The project's own raw-HTML check. Still reliable even though Lighthouse
     # has dropped its `viewport` audit, so mobile is genuinely measured here.
-    has_viewport = await _check_viewport_meta(website_url, request_delay)
+    has_viewport, viewport_note = await _check_viewport_meta(website_url, request_delay)
 
     # PageSpeed needs an API key in practice: Google's shared keyless quota is
     # almost always exhausted (see describe_pagespeed_failure).
@@ -95,7 +95,9 @@ async def assess_website(
             perf_failure or "PageSpeed Insights check failed or timed out — assessment is partial."
         )
 
-    findings, finding_notes = extract_findings(audits, has_ssl=has_ssl, has_viewport=has_viewport)
+    findings, finding_notes = extract_findings(
+        audits, has_ssl=has_ssl, has_viewport=has_viewport, viewport_note=viewport_note
+    )
     tool_notes.extend(finding_notes)
 
     return {
@@ -197,18 +199,45 @@ def _check_ssl(
         return None  # timeout, DNS failure, reset, unreachable...
 
 
-async def _check_viewport_meta(website_url: str, request_delay: float) -> bool | None:
+async def _check_viewport_meta(website_url: str, request_delay: float) -> tuple[bool | None, str | None]:
+    """
+    Reads the raw HTML and looks for the viewport meta tag.
+
+    Returns (has_viewport, note). `note` is None when the check actually ran,
+    and otherwise says WHY no page could be read — because "could not be read"
+    on its own hides three very different situations: the site refuses
+    automated clients (403), the saved address is dead (404, or the host no
+    longer resolves), or the site simply did not answer. The first is not a
+    fact about the business at all, and the user cannot tell them apart
+    without being told which one happened.
+
+    Never raises: a failure here is "we do not know", never "the site is bad".
+    """
     try:
         async with httpx.AsyncClient(
             timeout=10.0, follow_redirects=True, headers={"User-Agent": "LeadGenTool/1.0 (+compliance-contact)"}
         ) as client:
             resp = await client.get(website_url)
         await asyncio.sleep(request_delay)
-        if resp.status_code != 200:
-            return None
-        return bool(re.search(r'<meta[^>]+name=["\']viewport["\']', resp.text, re.IGNORECASE))
-    except httpx.RequestError:
-        return None
+        if resp.status_code == 200:
+            return bool(re.search(r'<meta[^>]+name=["\']viewport["\']', resp.text, re.IGNORECASE)), None
+        if resp.status_code in (401, 403, 429):
+            why = " (the site refuses automated checks, so nothing about its mobile view was measured)"
+        elif resp.status_code in (404, 410):
+            why = " (the saved address no longer exists)"
+        else:
+            why = ""
+        return None, (
+            f"Mobile viewport tag could not be read — the page answered HTTP {resp.status_code}{why}."
+        )
+    except httpx.TimeoutException:
+        return None, "Mobile viewport tag could not be read — the site did not answer within 10 seconds."
+    except httpx.ConnectError as exc:
+        if "getaddrinfo" in str(exc).lower() or "name or service" in str(exc).lower():
+            return None, "Mobile viewport tag could not be read — the saved address does not resolve."
+        return None, "Mobile viewport tag could not be read — the connection was refused or reset."
+    except httpx.RequestError as exc:
+        return None, f"Mobile viewport tag could not be read — {type(exc).__name__} while fetching the page."
 
 
 def _one_line(text: str, limit: int = 240) -> str:

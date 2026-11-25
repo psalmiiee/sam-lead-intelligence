@@ -104,7 +104,7 @@ function runPage(options = {}) {
   });
 
   for (const rel of SCRIPTS) vm.runInContext(read(rel), context, { filename: rel });
-  return { dom, fetchCalls, created };
+  return { dom, fetchCalls, created, ctx: context };
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 60));
@@ -125,7 +125,7 @@ async function main() {
     const opts = parseOptions(read("frontend/index.html"), "refreshIssueSelect");
     const values = opts.map((o) => o.value);
     check(values[0] === "", "blank option means all leads with a saved website");
-    for (const key of ["no_ssl", "mobile_fail", "low_performance", "no_website"]) {
+    for (const key of ["no_ssl", "pitchable", "low_performance", "no_website"]) {
       check(values.includes(key), `option "${key}" exists`);
     }
     check(!values.includes("needs_followup"), "Ledger-only needs_followup is not offered");
@@ -140,6 +140,12 @@ async function main() {
       check(ledgerValues.includes(key), `new finding filter "${key}" is in the Ledger dropdown`);
     }
     check(!values.includes("needs_followup"), "reminder filter is still refresh-only excluded");
+    // mobile_friendly only ever came from a Lighthouse audit Google no longer
+    // returns, so a "Fails Mobile" filter could never match. The real viewport
+    // measurement is offered as "No Mobile Viewport" instead.
+    check(!ledgerValues.includes("mobile_fail"), "dead mobile_fail filter is gone from the Ledger");
+    check(!values.includes("mobile_fail"), "dead mobile_fail filter is gone from the refresh panel");
+    check(ledgerValues.includes("pitchable"), "Worth Pitching is offered in the Ledger");
   }
 
   console.log("\n=== 3. Panel opens and closes independently of the Ledger filters ===");
@@ -290,6 +296,49 @@ async function main() {
     );
   }
 
+  console.log("\n=== 5c. A filter changed while the panel is open follows into the batch ===");
+  {
+    const page = runPage();
+    await settle();
+    const refreshSelect = el(page, "refreshIssueSelect");
+    refreshSelect.options = parseOptions(read("frontend/index.html"), "refreshIssueSelect").map((o) => ({
+      value: o.value,
+    }));
+    await el(page, "refreshAllBtn").fire("click");
+    check(refreshSelect.value === "", "panel starts on all leads when the Ledger has no issue filter");
+
+    el(page, "issueFilter").value = "no_ssl";
+    await el(page, "issueFilter").fire("change");
+    await settle();
+    check(refreshSelect.value === "no_ssl", `an issue picked while open is copied in (got ${refreshSelect.value})`);
+
+    el(page, "countryFilter").value = "NL";
+    await el(page, "countryFilter").fire("change");
+    await settle();
+    const before = page.fetchCalls.length;
+    await el(page, "refreshPanel")._listeners.submit[0]({ preventDefault() {} });
+    await settle();
+    const post = page.fetchCalls.slice(before).find((c) => c.method === "POST");
+    check(post && post.url.includes("issue=no_ssl"), "the late filter reaches the refresh request", post && post.url);
+    check(post && post.url.includes("country=NL"), "the late country filter reaches the refresh request", post && post.url);
+  }
+
+  console.log("\n=== 5d. A Ledger-only reminder filter is said out loud, not silently widened ===");
+  {
+    const page = runPage();
+    await settle();
+    const refreshSelect = el(page, "refreshIssueSelect");
+    refreshSelect.options = parseOptions(read("frontend/index.html"), "refreshIssueSelect").map((o) => ({
+      value: o.value,
+    }));
+    el(page, "issueFilter").value = "needs_followup";
+    await el(page, "refreshAllBtn").fire("click");
+    check(refreshSelect.value === "", "the reminder filter can't be copied into the batch");
+    const report = el(page, "refreshReport");
+    check(!report.classList.contains("hidden"), "the panel explains why instead of silently refreshing everything");
+    check(/reminder filter/.test(report.textContent), "the explanation names the filter, not a website problem", report.textContent);
+  }
+
   console.log("\n=== 6. A 409 double-start error is shown, not swallowed ===");
   {
     const errPage = runPage({ refreshError: "A website refresh is already running." });
@@ -303,6 +352,108 @@ async function main() {
       el(errPage, "refreshReport").textContent
     );
     check(el(errPage, "refreshConfirmBtn").disabled === false, "Confirm is re-enabled after an error");
+  }
+
+  console.log("\n=== 6b. The panel says what the filter kept after a refresh ===");
+  {
+    // The measureable case: the sites really were fixed, so the filtered view
+    // empties. That is a real result and the panel can say it plainly.
+    const clearedPage = runPage({
+      refreshResult: { ...REFRESH_RESULT, total: 12, remaining: 0, cleared: 12 },
+    });
+    await settle();
+    const clearedSelect = el(clearedPage, "refreshIssueSelect");
+    clearedSelect.options = parseOptions(read("frontend/index.html"), "refreshIssueSelect").map((o) => ({
+      value: o.value,
+    }));
+    el(clearedPage, "issueFilter").value = "no_ssl";
+    await el(clearedPage, "refreshAllBtn").fire("click");
+    await el(clearedPage, "refreshPanel")._listeners.submit[0]({ preventDefault() {} });
+    await settle();
+    const clearedReport = el(clearedPage, "refreshReport").textContent;
+    check(clearedReport.includes("no longer match"), "leads that left the filter are reported", clearedReport);
+    check(clearedReport.includes("0 still match it"), "the emptied view is counted honestly", clearedReport);
+  }
+  {
+    // A re-check that found the same problem must not imply the view emptied.
+    const keptPage = runPage({
+      refreshResult: { ...REFRESH_RESULT, total: 12, remaining: 12, cleared: 0 },
+    });
+    await settle();
+    const keptSelect = el(keptPage, "refreshIssueSelect");
+    keptSelect.options = parseOptions(read("frontend/index.html"), "refreshIssueSelect").map((o) => ({
+      value: o.value,
+    }));
+    el(keptPage, "issueFilter").value = "no_ssl";
+    await el(keptPage, "refreshAllBtn").fire("click");
+    await el(keptPage, "refreshPanel")._listeners.submit[0]({ preventDefault() {} });
+    await settle();
+    const keptReport = el(keptPage, "refreshReport").textContent;
+    check(keptReport.includes("still match"), "a filter that did not empty is said out loud", keptReport);
+    check(keptReport.includes("nothing left the filter"), "the reason is stated, not hidden", keptReport);
+  }
+
+  console.log("\n=== 7. The pitch line and its chips say only what was measured ===");
+  {
+    const ctx = runPage().ctx;
+    const lead = (over) =>
+      Object.assign(
+        {
+          has_website: true,
+          has_ssl: true,
+          has_viewport: true,
+          performance_score: 90,
+          assessment_findings: [],
+          assessment_tool_notes: [],
+        },
+        over
+      );
+
+    // A valid certificate with unencrypted parts is NOT "no SSL".
+    const mixed = lead({
+      assessment_findings: [{ id: "not_https", category: "security", detail: "x" }],
+    });
+    const mixedChips = ctx.issueChipsForLead(mixed);
+    check(!mixedChips.includes("NO SSL"), "mixed content is not labelled NO SSL", mixedChips);
+    check(mixedChips.includes("MIXED CONTENT"), "mixed content gets its own chip", mixedChips);
+    check(ctx.pitchForLead(mixed).tag === "SSL FIX", "mixed content is pitched as an SSL fix");
+
+    const noSsl = lead({ has_ssl: false });
+    check(
+      ctx.issueChipsForLead(noSsl).includes("NO SSL"),
+      "a missing certificate is still NO SSL"
+    );
+
+    const slow = lead({ performance_score: 31 });
+    check(ctx.pitchForLead(slow).tag === "SPEED FIX", "a low PageSpeed is pitched as a speed fix");
+    check(
+      ctx.pitchForLead(slow).line.includes("31/100"),
+      "the pitch quotes Google's real number"
+    );
+
+    const broken = lead({
+      assessment_findings: [{ id: "page_error", category: "error", detail: "x" }],
+    });
+    check(ctx.pitchForLead(broken).tag === "SITE DOWN", "a page error outranks speed");
+
+    // An unchecked lead is never pitched, and never called a problem.
+    const unchecked = lead({ has_website: null });
+    check(ctx.pitchForLead(unchecked) === null, "an unchecked lead is not pitched");
+    check(
+      ctx.issueChipsForLead(unchecked).includes("WEBSITE NOT CHECKED"),
+      "an unchecked lead says so"
+    );
+
+    const clean = lead({});
+    check(ctx.pitchForLead(clean) === null, "a healthy site is not pitched");
+    check(
+      ctx.issueChipsForLead(clean).includes("NO ISSUES DETECTED"),
+      "a checked, clean site says no issues were detected"
+    );
+
+    const html = ctx.pitchLineHtml(slow);
+    check(html.includes("</span> "), "the tag is separated from the line by a space", html);
+    check(html.includes("PageSpeed 31/100"), "the rendered line carries the number");
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);

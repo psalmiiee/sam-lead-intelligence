@@ -134,10 +134,16 @@ BINARY_FINDINGS = [
 # Audits this module knows about but which the CURRENT PageSpeed does not
 # return. When absent, that is recorded as a tool note so the user knows the
 # check simply did not happen — rather than silently assuming the site passed.
-MISSING_AUDIT_NOTES = {
-    "tap-targets": "Tap-target size could not be measured — Lighthouse no longer reports this audit.",
-    "font-size": "Legible font size could not be measured — Lighthouse no longer reports this audit.",
-}
+#
+# Deliberately empty. It used to carry "tap-targets" and "font-size", which
+# Lighthouse has removed from its report entirely. Those two audits are gone
+# for EVERY site, so the note said nothing about a particular business while
+# still making assessment_tool_notes non-empty on every assessed lead — which
+# made the "Partly Unchecked" filter match the whole assessed ledger and never
+# empty, no matter how many refreshes ran. A note belongs here only when its
+# absence is a fact about this run (an audit that is sometimes returned and
+# sometimes not), never when the audit no longer exists at all.
+MISSING_AUDIT_NOTES = {}
 
 _VITAL_IDS = {
     "largest-contentful-paint": "slow_lcp",
@@ -241,7 +247,7 @@ def make_ssl_finding():
     }
 
 
-def extract_findings(audits, has_ssl=None, has_viewport=None):
+def extract_findings(audits, has_ssl=None, has_viewport=None, viewport_note=None):
     """
     Builds (findings, tool_notes) from Lighthouse audits plus the two checks
     this project runs itself.
@@ -255,6 +261,9 @@ def extract_findings(audits, has_ssl=None, has_viewport=None):
     `has_viewport` : True / False / None from _check_viewport_meta (raw HTML —
                      this still works even though Lighthouse dropped its own
                      viewport audit)
+    `viewport_note`: _check_viewport_meta's own reason when it could not read
+                     the page (HTTP 403, dead address, timeout...). Preferred
+                     over the generic wording, so the note says what happened.
     """
     findings = []
     tool_notes = []
@@ -281,7 +290,8 @@ def extract_findings(audits, has_ssl=None, has_viewport=None):
         )
     elif has_viewport is None:
         tool_notes.append(
-            "Mobile viewport tag could not be read (the page did not return HTML we could check)."
+            viewport_note
+            or "Mobile viewport tag could not be read (the page did not return HTML we could check)."
         )
 
     # --- Lighthouse binary audits ----------------------------------------
@@ -295,9 +305,12 @@ def extract_findings(audits, has_ssl=None, has_viewport=None):
         count = _item_count(audit)
         # "11 links" is far more credible than "some links", and it is a number
         # Google counted. Only added when Lighthouse actually supplied items.
+        # The count goes at the END: this wording reaches the prospect in the
+        # audit report and in the outreach email, and "11 instances found. …"
+        # at the start of a sentence reads like a scraper, not a person.
         shown_detail = detail
         if count:
-            shown_detail = f"{count} instance{'s' if count != 1 else ''} found. {detail}"
+            shown_detail = f"{detail} ({count} found)"
         findings.append(
             {
                 "id": finding_id,

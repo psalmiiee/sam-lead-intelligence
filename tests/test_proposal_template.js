@@ -7,7 +7,10 @@ const text = (html) => html.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replac
 console.log("--- who may receive a proposal ---");
 ok("confirmed no website -> allowed", T.proposalEligibility({ has_website: false }).ok === true);
 ok("website status unknown (null/undefined) -> refused, told how to confirm", [{ has_website: null }, {}].every((l) => { const r = T.proposalEligibility(l); return !r.ok && /confirmed first/.test(r.reason) && /Confirm: no website/.test(r.reason); }));
-ok("business HAS a website -> refused", !T.proposalEligibility({ has_website: true }).ok && /already has a website/.test(T.proposalEligibility({ has_website: true }).title));
+ok("business HAS a website with a measured defect -> allowed, as a REBUILD", T.proposalEligibility({ has_website: true, performance_score: 22 }).ok === true && T.proposalEligibility({ has_website: true, performance_score: 22 }).variant === "rebuild");
+ok("business HAS a website with NOTHING measured -> refused (nothing to quote)", !T.proposalEligibility({ has_website: true }).ok && /No measured problem/.test(T.proposalEligibility({ has_website: true }).title));
+ok("a healthy scored site -> refused", !T.proposalEligibility({ has_website: true, performance_score: 88 }).ok);
+ok("confirmed no website -> the FIRST-SITE document", T.proposalEligibility({ has_website: false }).variant === "new_site");
 ok("suppressed lead -> refused (even if confirmed no website)", !T.proposalEligibility({ has_website: false, suppressed: true }).ok);
 
 console.log("--- greeting the owner ---");
@@ -56,4 +59,49 @@ const evil = T.buildProposalHtml(T.buildProposalData({ company_name: "<img src=x
 ok("hostile business/city/owner/sender text is escaped everywhere it appears", !evil.includes("<img src=x") && !evil.includes("<script>") && !evil.includes("<b>Jo") && !evil.includes("<i>Sam"));
 ok("all ten sections are there", ["What I found", "Why it matters", "What I will build", "What I need from you", "Timeline", "Investment", "You own your website", "Next steps", "About me", "Acceptance"].every((h) => html.includes(`<h2>${h}</h2>`)));
 ok("makes no invented claims (no testimonials, statistics, experience or guarantees)", !/years of experience|trusted by|clients served|guarantee|\d+\s*(%|percent)\s+of\b/i.test(t));
+console.log("--- what a rebuild may claim ---");
+const R = (over) =>
+  Object.assign(
+    {
+      company_name: "Acme Dental",
+      city: "Leeds",
+      has_website: true,
+      has_ssl: true,
+      website_url: "https://acme.example/",
+      performance_score: 88,
+      assessment_findings: [],
+    },
+    over
+  );
+ok("nothing measured -> no reasons at all (a healthy site is never accused)", T.rebuildReasons(R({})).length === 0);
+ok("perf below 50 -> one speed reason, quoting Google's real number", (() => {
+  const r = T.rebuildReasons(R({ performance_score: 18 }));
+  return r.length === 1 && r[0].key === "slow" && r[0].headline.includes("18");
+})());
+ok("two speed findings are one complaint (the number wins), not two bullets", T.rebuildReasons(R({ performance_score: 18, assessment_findings: [{ id: "slow_lcp" }] })).length === 1);
+ok("no certificate -> quoted as Not secure", T.rebuildReasons(R({ has_ssl: false }))[0].key === "no_certificate" && /Not secure/.test(T.rebuildReasons(R({ has_ssl: false }))[0].headline));
+ok("mixed content alone (certificate fine) -> still quoted", T.rebuildReasons(R({ assessment_findings: [{ id: "not_https" }] }))[0].key === "mixed_content");
+ok("unknown SSL is NOT a reason", T.rebuildReasons(R({ has_ssl: null })).length === 0);
+ok("a partly-unchecked lead is not accused of anything", T.rebuildReasons(R({ assessment_tool_notes: ["Lighthouse could not run"] })).length === 0);
+
+const rl = R({ performance_score: 18, assessment_findings: [{ id: "not_https" }] });
+const rhtml = build(rl, cfg);
+const rt = text(rhtml);
+ok("rebuild document names the site it is about", rt.includes("https://acme.example/") && rt.includes("already has a website"));
+ok("it never says the business has no website", !/couldn.t find a website|no website of your own/.test(rt));
+ok("it quotes exactly the measured defects", /Not secure/.test(rt) && /18 out of 100/.test(rt));
+ok("worst first: the security problem is stated before the speed number", rt.indexOf("unencrypted") < rt.indexOf("18 out of 100"));
+ok("it quotes nothing that was not measured", !/accessib|search ranking|layout shift|JavaScript error|SEO/i.test(rt));
+const rspans = [...rhtml.matchAll(/<span class="ph">([\s\S]*?)<\/span>/g)].map((m) => text(m[1]));
+ok(`every highlighted span in the rebuild is a real placeholder (${rspans.length} spans)`, rspans.length === T.countPlaceholders(rt) && rspans.every(T.isPlaceholderText));
+ok("all ten sections are in the rebuild too", ["What I found", "Why it matters", "What I will build", "What I need from you", "Timeline", "Investment", "You own your website", "Next steps", "About me", "Acceptance"].every((h) => rhtml.includes(`<h2>${h}</h2>`)));
+ok("it asks for domain/hosting access (a rebuild needs it)", /domain name and hosting account/.test(rt));
+ok("no invented claims in the rebuild", !/years of experience|trusted by|clients served|guarantee|\d+\s*(%|percent)\s+of\b/i.test(rt));
+const noUrl = text(build(R({ performance_score: 18, website_url: null }), cfg));
+ok("missing website address -> [their website address], never 'null'", noUrl.includes("[their website address]") && !noUrl.includes("null"));
+ok("hostile website address is escaped", !build(R({ performance_score: 18, website_url: '"><img src=x>' }), cfg).includes("<img src=x"));
+const blind = build(R({}), cfg);
+ok("a site with nothing measured is refused outright", !T.proposalEligibility(R({})).ok);
+ok("and a rebuild built anyway invents no complaint and never denies they have a site", !text(blind).includes("find a website of your own") && !/got wrong/.test(text(blind)));
+
 console.log(`ALL ${n} PROPOSAL CHECKS PASSED\n`);

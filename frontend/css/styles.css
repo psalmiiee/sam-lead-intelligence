@@ -1389,3 +1389,78 @@ a.clickable-row:hover {
   border-left: 3px solid var(--hairline);
   padding-left: var(--space-sm);
 }
+
+/* ---------------- Light theme contrast fixes ----------------
+ * The dark theme paints several chips and pills with light tints, which read
+ * washing-out on white. These overrides only restate the text/border colour
+ * for the light theme; the dark rules above are untouched.
+ */
+
+[data-theme="light"] .issue-chip.no-website {
+  color: #4338ca;
+  border-color: rgba(67, 56, 202, 0.35);
+}
+
+[data-theme="light"] .issue-chip.broken {
+  color: #b91c1c;
+  border-color: rgba(185, 28, 28, 0.35);
+}
+
+[data-theme="light"] .issue-chip.unchecked {
+  color: #92400e;
+  border-color: rgba(146, 64, 14, 0.35);
+}
+
+[data-theme="light"] .finding.critical {
+  color: #b91c1c;
+}
+
+[data-theme="light"] .status-pill.connected {
+  color: #047857;
+  border-color: rgba(4, 120, 87, 0.35);
+}
+
+[data-theme="light"] .status-pill.not-configured {
+  color: #92400e;
+  border-color: rgba(146, 64, 14, 0.35);
+}
+
+[data-theme="light"] .config-warning-banner {
+  color: #92400e;
+  border-bottom-color: rgba(146, 64, 14, 0.3);
+}
+
+[data-theme="light"] .config-note.warning {
+  color: #92400e;
+}
+
+/* ---------------- Pitch line (Worth Pitching view) ---------------- */
+/* The single sentence you would open the email with. Rendered only while the
+   Ledger is filtered to Worth Pitching, so every other view is unchanged. */
+.pitch-line {
+  display: block;
+  margin-top: var(--space-sm);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.pitch-tag {
+  display: inline-block;
+  margin-right: var(--space-sm);
+  padding: 1px var(--space-sm);
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.10);
+  color: #fbbf24;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.625rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+[data-theme="light"] .pitch-tag {
+  border-color: rgba(180, 83, 9, 0.30);
+  background: rgba(180, 83, 9, 0.08);
+  color: #b45309;
+}

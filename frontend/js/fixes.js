@@ -164,7 +164,8 @@ const FIX_ORDER = [
 ];
 
 function _issues(lead) {
-  return Array.isArray(lead.assessment_issues) ? lead.assessment_issues : [];
+  const raw = Array.isArray(lead.assessment_issues) ? lead.assessment_issues : [];
+  return typeof realIssues === "function" ? realIssues(raw) : raw;
 }
 
 function _findings(lead) {
@@ -232,7 +233,12 @@ function getRecommendedFixes(lead) {
     // previous string matching so historical leads still show something
     // truthful, rather than suddenly claiming they have no problems.
     if (lead.has_ssl === false) addTo("no_ssl", "Site does not have a valid SSL certificate.");
-    const viewportNotes = issues.filter((i) => /viewport/i.test(i));
+    // Only a note that *states a problem* counts. A line merely mentioning
+    // "viewport" (including a note saying it was declared, or a tool note that
+    // could not be measured) must not be turned into a mobile fix.
+    const viewportNotes = issues.filter((i) =>
+      /(no|not|missing|lacks?|without|absent)\b[^.]{0,40}viewport|viewport[^.]{0,40}\b(no|not|missing|absent)\b/i.test(i)
+    );
     if (lead.mobile_friendly === false || viewportNotes.length > 0) {
       addTo("mobile", viewportNotes[0] || "Fails the mobile-usability check.");
     }

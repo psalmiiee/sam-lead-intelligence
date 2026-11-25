@@ -248,11 +248,14 @@ function renderLead(lead) {
   els.searchWebLink.href = searchLinks.web;
   els.searchMapsLink.href = searchLinks.maps;
 
-  // A proposal tells the owner they have no website, so the link appears only
-  // once that is confirmed (never while it is unknown) and never for a
-  // do-not-contact lead. The proposal page refuses both cases itself as well.
+  // Two proposals, one rule each: a confirmed "no website" lead gets the first
+  // site, and a lead with a site gets the rebuild only when a defect was
+  // measured on it. proposalEligibility() owns both rules, so the button and
+  // the proposal page can never disagree. Never for a do-not-contact lead.
+  const canPropose =
+    typeof proposalEligibility === "function" ? proposalEligibility(lead).ok : false;
   els.proposalLink.href = `proposal.html?id=${lead.id}`;
-  els.proposalLink.classList.toggle("hidden", !(lead.has_website === false && !lead.suppressed));
+  els.proposalLink.classList.toggle("hidden", !canPropose);
 
   renderScoreIndicator(lead);
   els.statusBadge.textContent = lead.status;

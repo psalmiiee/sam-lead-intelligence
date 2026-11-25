@@ -88,16 +88,20 @@ function renderKeyRow(row, config) {
   }
 }
 
-function wireKeyRowEvents() {
-  document.querySelectorAll(".replace-key-btn").forEach((btn) => {
+function wireKeyRowEvents(root) {
+  // Scope to one row's container when given, so re-rendering a single key row
+  // never stacks a second set of listeners on the rows that still exist.
+  const scope = root || document;
+  scope.querySelectorAll(".replace-key-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
+      const row = KEY_ROWS.find((r) => r.key === btn.dataset.key);
       pendingKeyUpdates[btn.dataset.key] = ""; // marks it as "in edit mode", not yet a real value
-      renderKeyRow(KEY_ROWS.find((r) => r.key === btn.dataset.key), currentConfig);
-      wireKeyRowEvents();
+      renderKeyRow(row, currentConfig);
+      wireKeyRowEvents(document.getElementById(row.actionId));
     });
   });
 
-  document.querySelectorAll(".key-input").forEach((input) => {
+  scope.querySelectorAll(".key-input").forEach((input) => {
     input.addEventListener("input", () => {
       pendingKeyUpdates[input.dataset.key] = input.value;
       dirty = true;
@@ -105,7 +109,7 @@ function wireKeyRowEvents() {
     });
   });
 
-  document.querySelectorAll(".save-key-btn").forEach((btn) => {
+  scope.querySelectorAll(".save-key-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const key = btn.dataset.key;
       const input = document.querySelector(`.key-input[data-key="${key}"]`);
@@ -117,7 +121,14 @@ function wireKeyRowEvents() {
       try {
         currentConfig = await Api.updateConfig({ [key]: value });
         delete pendingKeyUpdates[key];
-        renderAll();
+        // Re-render only this key row: renderAll() would repopulate every field
+        // and clear `dirty`, silently discarding unsaved edits elsewhere.
+        const row = KEY_ROWS.find((r) => r.key === key);
+        renderKeyRow(row, currentConfig);
+        wireKeyRowEvents(document.getElementById(row.actionId));
+        if (currentConfig.updated_at) {
+          els.lastSavedStrip.textContent = `Last saved: ${new Date(currentConfig.updated_at).toLocaleString()}`;
+        }
         showToast("Key saved.");
       } catch (err) {
         showToast(err.message);

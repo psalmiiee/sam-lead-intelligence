@@ -53,9 +53,35 @@ ISSUE_FILTERS = {
     "no_website": lambda: Lead.has_website.is_(False),
     "not_checked": lambda: Lead.has_website.is_(None),
     "no_ssl": lambda: Lead.has_ssl.is_(False),
-    "mobile_fail": lambda: Lead.mobile_friendly.is_(False),
     "low_performance": lambda: (Lead.performance_score.isnot(None)) & (Lead.performance_score < 50),
 }
+
+# The pitch list: a defect the owner can see, that a developer can fix without
+# their cooperation, and that costs the business money. Every entry is a
+# CONFIRMED measurement or a stored finding — never an unknown, and never a
+# note about a check that failed to run.
+PITCH_FINDING_IDS = {"page_error", "slow_lcp", "not_https"}
+
+
+def _pitchable_columns():
+ """SQL part of the pitch list: confirmed defects held in plain columns."""
+ return (
+  Lead.has_website.is_(False)
+  | Lead.has_ssl.is_(False)
+  | Lead.has_viewport.is_(False)
+  | ((Lead.performance_score.isnot(None)) & (Lead.performance_score < 50))
+ )
+
+
+def _ids_with_findings(db, wanted_ids):
+ """Lead ids whose stored findings include any of the given ids."""
+ found = []
+ for lead_id, findings in db.query(Lead.id, Lead.assessment_findings).all():
+  for finding in _json_list(findings):
+   if isinstance(finding, dict) and finding.get("id") in wanted_ids:
+    found.append(lead_id)
+    break
+ return found
 
 # Finding ids from modules/site_findings.py that can be filtered on directly.
 # The ids are stable; the human wording lives in the HTML dropdowns only.
@@ -137,6 +163,16 @@ def apply_issue_filter(query, issue, db, *, allow_followup=True):
         app_settings = get_app_settings(db)
         cutoff = datetime.utcnow() - timedelta(days=app_settings.follow_up_reminder_days)
         return query.filter(Lead.status == "Contacted", Lead.status_changed_at < cutoff)
+
+    if issue == "pitchable":
+        # Union of the confirmed column defects and the two findings that make
+        # a site worth emailing about. A lead only has to match one.
+        ids = set(_ids_with_findings(db, PITCH_FINDING_IDS))
+        ids.update(
+            lead_id
+            for (lead_id,) in db.query(Lead.id).filter(_pitchable_columns()).all()
+        )
+        return query.filter(Lead.id.in_(ids))
 
     condition = ISSUE_FILTERS.get(issue)
     if condition is not None:
@@ -484,7 +520,8 @@ def draft_outreach(lead_id: int, db: Session = Depends(get_db)):
             status_code=409,
             detail=(
                 "This lead's website hasn't been checked yet, so there's nothing true to say about it. "
-                "Click Re-run Assessment first (leave the website blank to confirm there isn't one)."
+                "Use the search links in the Verify row: if you find a site, paste it into the Website "
+                "field and click Re-run Assessment. If there really isn't one, click Confirm: no website."
             ),
         )
 
@@ -939,12 +976,32 @@ async def refresh_all_leads(
    _refresh_progress["current"] = None
    _refresh_progress["cancelled"] = cancelled
 
+  # A re-check only rewrites what the live scan actually measured, so a lead
+  # can legitimately stay in the filter it was launched from (the site really
+  # still has no SSL, still fails on mobile, and so on). Counting what is left
+  # after the run lets the UI report how much the batch really cleared instead
+  # of implying the filtered list must empty out.
+  remaining = len(leads)
+  if issue:
+   db.expire_all()
+   remaining_query = db.query(Lead).filter(Lead.deleted_at.is_(None))
+   if country:
+    remaining_query = remaining_query.filter(Lead.country == country.upper())
+   if industry:
+    remaining_query = remaining_query.filter(func.lower(Lead.industry) == industry.lower())
+   if status:
+    remaining_query = remaining_query.filter(Lead.status == LeadStatus(status))
+   remaining_query = apply_issue_filter(remaining_query, issue, db, allow_followup=False)
+   remaining = remaining_query.count()
+
   return {
    "total": len(leads),
    "refreshed": sum(r["status"] in ("refreshed", "discovered") for r in results),
    "discovered": sum(r["status"] == "discovered" for r in results),
    "failed": sum(r["status"] == "failed" for r in results),
    "skipped": sum(r["status"] == "skipped" for r in results),
+   "remaining": remaining,
+   "cleared": max(0, len(leads) - remaining),
    "cancelled": cancelled,
    "results": results,
   }

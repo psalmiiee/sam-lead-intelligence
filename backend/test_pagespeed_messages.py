@@ -336,6 +336,45 @@ async def main():
             not any(i.startswith("PageSpeed Insights") for i in assessment["assessment_issues"]),
             "assess_website: failure note is NOT stored as a finding",
         )
+
+        # ---- 14. The viewport note says WHY the page could not be read ----
+        # "Could not be read" on its own hides three very different things: the
+        # site refuses automated clients, the saved address is dead, or the site
+        # never answered. The note has to name which one happened.
+        for status, expected in (
+            (403, "refuses automated checks"),
+            (404, "no longer exists"),
+            (503, "answered HTTP 503"),
+        ):
+            FakeClient.page = FakeResponse(status, None, text="")
+            value, note = await sa._check_viewport_meta("https://example.com", 0)
+            check(value is None, f"HTTP {status} leaves the viewport unmeasured")
+            check(bool(note and expected in note), f"HTTP {status} note says what really happened")
+
+        FakeClient.page = FakeResponse(
+            200, None, text='<html><head><meta name="viewport" content="width=device-width"></head></html>'
+        )
+        value, note = await sa._check_viewport_meta("https://example.com", 0)
+        check(value is True and note is None, "a readable page with the tag measures True and leaves no note")
+
+        FakeClient.page = FakeResponse(200, None, text="<html><head></head></html>")
+        value, note = await sa._check_viewport_meta("https://example.com", 0)
+        check(value is False and note is None, "a readable page without the tag is a real finding, not a note")
+
+        async def _timeout(self, url, params=None):
+            raise httpx.ConnectTimeout("t")
+
+        FakeClient.page = None
+        original_get = FakeClient.get
+        FakeClient.get = _timeout
+        try:
+            value, note = await sa._check_viewport_meta("https://example.com", 0)
+        finally:
+            FakeClient.get = original_get
+        check(
+            value is None and bool(note and "did not answer" in note),
+            "a timeout note says the site did not answer, not that it is broken",
+        )
     finally:
         httpx.AsyncClient = original_client
         sa.httpx.AsyncClient = original_client

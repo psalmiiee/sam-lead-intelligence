@@ -23,8 +23,11 @@ function formatDate(isoString) {
 }
 
 function findIssueContaining(issues, keyword) {
-  if (!issues) return null;
-  return issues.find((i) => i.toLowerCase().includes(keyword.toLowerCase())) || null;
+  // Tool diagnostics never reach a prospect-facing report, so they are
+  // filtered out before matching — a note saying a check "could not be
+  // measured" must not be quoted as if it were a finding.
+  const real = typeof realIssues === "function" ? realIssues(issues) : (issues || []);
+  return real.find((i) => i.toLowerCase().includes(keyword.toLowerCase())) || null;
 }
 
 function buildFindings(lead) {
@@ -42,7 +45,7 @@ function buildFindings(lead) {
     `;
   }
 
-  const issues = lead.assessment_issues || [];
+  const issues = typeof realIssues === "function" ? realIssues(lead.assessment_issues) : (lead.assessment_issues || []);
   const findings = Array.isArray(lead.assessment_findings) ? lead.assessment_findings : [];
 
   // This report is handed to the prospect, so a check that did not run must

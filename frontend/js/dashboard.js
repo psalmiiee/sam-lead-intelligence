@@ -98,10 +98,16 @@ function issueChipsForLead(lead) {
   if (hasFinding("js_errors")) {
     chips.push(`<span class="issue-chip broken">JS ERRORS</span>`);
   }
-  if (hasFinding("no_ssl") || hasFinding("not_https") || lead.has_ssl === false) {
+  if (lead.has_ssl === false || hasFinding("no_ssl")) {
     chips.push(`<span class="issue-chip broken">NO SSL</span>`);
+  } else if (hasFinding("not_https")) {
+    // The certificate itself is fine here — only some of the page is loaded
+    // over http://. Calling that "NO SSL" was a claim the tool never made.
+    chips.push(`<span class="issue-chip broken">MIXED CONTENT</span>`);
   }
-  if (hasFinding("no_viewport") || lead.has_viewport === false || lead.mobile_friendly === false) {
+  // mobile_friendly is always null — it came from a Lighthouse audit Google no
+  // longer returns. The raw-HTML viewport check is the real measurement.
+  if (hasFinding("no_viewport") || lead.has_viewport === false) {
     chips.push(`<span class="issue-chip broken">FAILS MOBILE</span>`);
   }
   if (hasCategory("performance")) {
@@ -137,6 +143,50 @@ function issueChipsForLead(lead) {
   return chips.join("");
 }
 
+// The one line you would actually say in the email, ordered by what it costs
+// the owner: no site at all, then a broken or unsafe one, then one that is slow
+// on the phone their customers use. Every branch reads a confirmed value or a
+// stored finding — nothing is inferred, and "not checked" never appears here.
+function pitchForLead(lead) {
+  const findings = Array.isArray(lead.assessment_findings) ? lead.assessment_findings : [];
+  const hasFinding = (id) => findings.some((f) => f && f.id === id);
+  const perf = lead.performance_score;
+
+  if (lead.has_website === false) {
+    return { tag: "NEW SITE", line: "No website at all — the whole build is the pitch." };
+  }
+  if (lead.has_ssl === false) {
+    return { tag: "SSL FIX", line: "No valid certificate — Chrome shows the site as Not secure." };
+  }
+  // Mixed content is ranked here, alongside a missing certificate, because it
+  // is the same thing to the owner: browsers can label the page "Not secure".
+  // The outreach draft ranks it here too, so the email and the pitch agree.
+  if (hasFinding("not_https")) {
+    return { tag: "SSL FIX", line: "Parts of the page load unencrypted, so Chrome can mark it Not secure." };
+  }
+  if (hasFinding("page_error")) {
+    return { tag: "SITE DOWN", line: "Pages fail to load, so visitors see an error instead of the business." };
+  }
+  if (lead.has_viewport === false || hasFinding("no_viewport")) {
+    return { tag: "MOBILE FIX", line: "No mobile viewport — the site is not built for phones." };
+  }
+  if (perf !== null && perf !== undefined && perf < 50) {
+    return { tag: "SPEED FIX", line: `PageSpeed ${perf}/100 on Google's own mobile test.` };
+  }
+  if (hasFinding("slow_lcp")) {
+    return { tag: "SPEED FIX", line: "The main content takes too long to appear on a phone." };
+  }
+  return null;
+}
+
+function pitchLineHtml(lead) {
+  const pitch = pitchForLead(lead);
+  if (!pitch) return "";
+  return `<span class="pitch-line"><span class="pitch-tag">${pitch.tag}</span> ${escapeHtml(
+    pitch.line
+  )}</span>`;
+}
+
 function scoreIndicatorHtml(lead) {
   if (lead.lead_score === null || lead.lead_score === undefined || !lead.lead_score_tier) {
     return `<span class="score-indicator tier-unscored"><span class="pip"></span>—</span>`;
@@ -156,6 +206,7 @@ function renderRow(lead) {
         <span class="country-tag">${escapeHtml(lead.country)}</span>
         ${domain ? `<span class="domain">${escapeHtml(domain)}</span>` : ""}
         ${issueChipsForLead(lead)}
+        ${els.issueFilter && els.issueFilter.value === "pitchable" ? pitchLineHtml(lead) : ""}
       </td>
       <td>${escapeHtml(lead.industry || "")}</td>
       <td>${scoreIndicatorHtml(lead)}</td>
@@ -268,6 +319,7 @@ async function loadStatus() {
 
 let _refreshPollTimer = null;
 let _refreshStartedAtMs = 0;
+let _refreshFirstPoll = false;
 
 function stopRefreshProgressPolling() {
   if (_refreshPollTimer != null) {
@@ -292,10 +344,14 @@ function renderRefreshProgress(progress, doneMessage) {
   if (!els.refreshProgress) return;
   const total = Math.max(0, Number(progress.total || 0));
   const processed = Math.min(total, Math.max(0, Number(progress.processed || 0)));
-  const percent = total > 0 ? Math.floor((processed / total) * 100) : (progress.done ? 100 : 0);
+  const percent = total > 0
+    ? Math.floor((processed / total) * 100)
+    : (progress.failed ? 0 : (progress.done ? 100 : 0));
   const elapsedSec = (Date.now() - _refreshStartedAtMs) / 1000;
   let etaText = "Estimated time remaining: calculating…";
-  if (progress.done) {
+  if (progress.failed) {
+    etaText = "Stopped before completing — see the message below.";
+  } else if (progress.done) {
     etaText = `Completed in ${formatDuration(elapsedSec)}.`;
   } else if (processed > 0 && total > 0 && processed < total) {
     const avg = elapsedSec / processed;
@@ -311,7 +367,9 @@ function renderRefreshProgress(progress, doneMessage) {
   }
   if (els.refreshProgressPercent) els.refreshProgressPercent.textContent = `${percent}%`;
   if (els.refreshProgressTitle) {
-    const title = progress.cancelled ? "Refresh cancelled" : (progress.done ? "Refresh complete" : "Refresh in progress");
+    const title = progress.failed
+      ? "Refresh failed"
+      : (progress.cancelled ? "Refresh cancelled" : (progress.done ? "Refresh complete" : "Refresh in progress"));
     els.refreshProgressTitle.textContent = title;
   }
   if (els.refreshProgressDetail) {
@@ -319,7 +377,7 @@ function renderRefreshProgress(progress, doneMessage) {
     const summary = `${processed} of ${total} leads processed` +
       ` — ${progress.refreshed || 0} re-checked, ${progress.skipped || 0} skipped, ${progress.failed || 0} failed.` +
       (progress.discovered ? ` ${progress.discovered} website(s) found.` : "");
-    els.refreshProgressDetail.textContent = (doneMessage || summary) + (progress.done || progress.cancelled ? "" : current);
+    els.refreshProgressDetail.textContent = (doneMessage || summary) + (progress.done || progress.cancelled || progress.failed ? "" : current);
   }
   if (els.refreshProgressEta) els.refreshProgressEta.textContent = etaText;
 }
@@ -327,6 +385,7 @@ function renderRefreshProgress(progress, doneMessage) {
 function startRefreshProgressPolling() {
   stopRefreshProgressPolling();
   _refreshStartedAtMs = Date.now();
+  _refreshFirstPoll = true;
   renderRefreshProgress({ total: 0, processed: 0, running: true, done: false }, "Preparing refresh…");
   if (!window.Api || typeof Api.getRefreshProgress !== "function") {
     // Progress endpoint not available in this client build; final result still reports completion.
@@ -336,6 +395,11 @@ function startRefreshProgressPolling() {
   const poll = async () => {
     try {
       const progress = await Api.getRefreshProgress();
+      const first = _refreshFirstPoll;
+      _refreshFirstPoll = false;
+      // The very first poll can still return the previous run's finished state,
+      // before the server has picked up this run. Don't paint that over "Preparing…".
+      if (first && progress && progress.done && !progress.running && !progress.cancelled) return;
       if (progress && (progress.running || progress.done || progress.total || progress.processed)) {
         renderRefreshProgress(progress);
       }
@@ -368,29 +432,71 @@ async function closeRefreshPanel() {
   els.refreshProgress.classList.add("hidden");
 }
 
-function openRefreshPanel() {
-  // Start from the issue and filters the user is already viewing in the Ledger.
-  // Country/industry/status scope is captured here so the batch matches the
-  // current view instead of the whole ledger. If the issue is a reminder-only
-  // filter rather than a website issue, leave the panel issue on "all".
-  const ledgerIssue = els.issueFilter.value;
-  const supported = els.refreshIssueSelect.options
-    ? Array.from(els.refreshIssueSelect.options).some((option) => option.value === ledgerIssue)
-    : false;
-  els.refreshIssueSelect.value = supported ? ledgerIssue : "";
+function supportsRefreshIssue(issue) {
+  if (!issue || !els.refreshIssueSelect || !els.refreshIssueSelect.options) return false;
+  return Array.from(els.refreshIssueSelect.options).some((option) => option.value === issue);
+}
+
+function ledgerIssueLabel(issue) {
+  if (!issue) return "";
+  const options = els.issueFilter && els.issueFilter.options;
+  if (options) {
+    const option = Array.from(options).find((o) => o.value === issue);
+    if (option) return option.textContent.trim();
+  }
+  return issue;
+}
+
+// Copies the Ledger's current filters into the refresh batch. Runs when the
+// panel opens and again whenever a Ledger filter changes while it is open, so
+// the batch can never quietly widen back to leads the user filtered out.
+function syncRefreshScopeFromLedger() {
+  const ledgerIssue = els.issueFilter ? els.issueFilter.value : "";
   refreshScope = {
     country: (els.countryFilter && els.countryFilter.value) || "",
     industry: (els.industryFilter && els.industryFilter.value) || "",
     status: (els.statusFilter && els.statusFilter.value) || "",
   };
-  // "No Website Found" leads have no URL to re-check, so offer the web
-  // lookup by default for exactly that batch.
+  if (!els.refreshIssueSelect) return null;
+  const supported = supportsRefreshIssue(ledgerIssue);
+  els.refreshIssueSelect.value = supported ? ledgerIssue : "";
+  // "No Website Found" and "Not Checked" leads have no URL to re-check, so
+  // offer the web lookup by default for exactly those batches — without it
+  // every lead in them would be skipped and nothing could ever leave the view.
   if (els.refreshDiscoverMissing) {
-    els.refreshDiscoverMissing.checked = ledgerIssue === "no_website";
+    els.refreshDiscoverMissing.checked =
+      ledgerIssue === "no_website" || ledgerIssue === "not_checked";
   }
+  return ledgerIssue && !supported ? ledgerIssue : null;
+}
 
-  els.refreshReport.textContent = "";
-  els.refreshReport.classList.add("hidden");
+function syncRefreshScopeIfOpen() {
+  if (!els.refreshPanel || els.refreshPanel.classList.contains("hidden")) return;
+  const unsupported = syncRefreshScopeFromLedger();
+  if (!unsupported) {
+    // The filter is refreshable again, so stale text no longer describes it.
+    els.refreshReport.textContent = "";
+    els.refreshReport.classList.add("hidden");
+    return;
+  }
+  // Say it out loud rather than silently refreshing the whole ledger: a
+  // reminder filter (Needs Follow-Up) is not a website issue.
+  els.refreshReport.textContent =
+    `"${ledgerIssueLabel(unsupported)}" is a Ledger reminder filter, not a website problem, so it can't narrow this batch. ` +
+    "Pick a website issue below to refresh a smaller set, or leave it on all matching leads.";
+  els.refreshReport.classList.remove("hidden");
+}
+
+function openRefreshPanel() {
+  // Start from the issue and filters the user is already viewing in the Ledger,
+  // so the batch matches the current view instead of the whole ledger.
+  const unsupported = syncRefreshScopeFromLedger();
+
+  els.refreshReport.textContent = unsupported
+    ? `"${ledgerIssueLabel(unsupported)}" is a Ledger reminder filter, not a website problem, so it can't narrow this batch. ` +
+      "Pick a website issue below to refresh a smaller set, or leave it on all matching leads."
+    : "";
+  els.refreshReport.classList.toggle("hidden", !unsupported);
   els.refreshProgress.classList.add("hidden");
   els.refreshPanel.classList.remove("hidden");
   if (els.refreshPanel.scrollIntoView) {
@@ -441,6 +547,15 @@ async function handleRefreshConfirm(e) {
         ? "Skipped leads had no website found on the web; their no-website status was left untouched."
         : "Skipped leads had no saved website address; their no-website status was left untouched.");
     }
+    // A refresh re-measures the sites; it does not fix them. Most leads
+    // therefore stay in the filter it was launched from, and saying so is the
+    // only honest way to report it — a filter that empties by itself would be
+    // a claim the scan cannot back up.
+    if (issue && typeof result.remaining === "number") {
+      lines.push(result.cleared
+        ? `${result.cleared} of ${result.total} lead(s) no longer match "${scope}" and left the filter; ${result.remaining} still match it.`
+        : `All ${result.total} lead(s) still match "${scope}" — the re-check measured the same problem, so nothing left the filter.`);
+    }
     // Show final state clearly before/with the final report.
     renderRefreshProgress({
       running: false, done: true, cancelled, total: result.total || 0, processed: (result.results || []).length,
@@ -459,12 +574,12 @@ async function handleRefreshConfirm(e) {
     try {
       const progress = await Api.getRefreshProgress();
       if (progress && (progress.processed || progress.total || progress.done)) {
-        renderRefreshProgress({ ...progress, running: false, done: true }, "Refresh stopped before completion.");
+        renderRefreshProgress({ ...progress, running: false, done: true, failed: true }, "Refresh failed before completion.");
       } else {
-        renderRefreshProgress({ running: false, done: true, total: 0, processed: 0, refreshed: 0, skipped: 0, failed: 0, discovered: 0 }, "Refresh stopped.");
+        renderRefreshProgress({ running: false, done: true, failed: true, total: 0, processed: 0, refreshed: 0, skipped: 0, failed: 0, discovered: 0 }, "Refresh failed.");
       }
     } catch (_e) {
-      renderRefreshProgress({ running: false, done: true, total: 0, processed: 0, refreshed: 0, skipped: 0, failed: 0, discovered: 0 }, "Refresh stopped.");
+      renderRefreshProgress({ running: false, done: true, failed: true, total: 0, processed: 0, refreshed: 0, skipped: 0, failed: 0, discovered: 0 }, "Refresh failed.");
     }
     els.refreshReport.textContent = `Refresh failed: ${err.message}`;
     els.refreshReport.classList.remove("hidden");
@@ -573,6 +688,7 @@ async function init() {
     (el) => {
       el.addEventListener("change", () => {
         selectedIds.clear(); // selection shouldn't silently carry across a different filtered set
+        syncRefreshScopeIfOpen(); // an open refresh panel follows the new filter
         loadLeads();
       });
     }
@@ -586,6 +702,7 @@ async function init() {
     els.issueFilter.value = "";
     els.sortSelect.value = "score_desc";
     selectedIds.clear();
+    syncRefreshScopeIfOpen();
     loadLeads();
   });
 
