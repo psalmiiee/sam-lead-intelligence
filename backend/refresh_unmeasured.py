@@ -48,10 +48,12 @@ def _findings(value):
     return parsed if isinstance(parsed, list) else []
 
 
-def unmeasured_leads(db):
+def unmeasured_leads(db, only_ids=None):
     """Saved address, no score, no findings — i.e. the check never landed."""
     candidates = []
     for lead in db.query(Lead).filter(Lead.deleted_at.is_(None)).order_by(Lead.id.asc()).all():
+        if only_ids and lead.id not in only_ids:
+            continue
         if not (lead.website_url or "").strip():
             continue
         if lead.performance_score is not None:
@@ -62,10 +64,10 @@ def unmeasured_leads(db):
     return candidates
 
 
-async def run(batch_size=30, dry_run=False):
+async def run(batch_size=30, dry_run=False, only_ids=None):
     db = SessionLocal()
     try:
-        pending = unmeasured_leads(db)
+        pending = unmeasured_leads(db, only_ids)
         leads = pending[:batch_size] if batch_size else pending
         print(
             f"never measured: {len(pending)} lead(s) — this batch takes {len(leads)}, "
@@ -118,5 +120,13 @@ if __name__ == "__main__":
         help="leads per run (default 30); 0 means the whole remaining list",
     )
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--ids",
+        default="",
+        help="comma-separated lead ids to re-check (default: every never-measured lead)",
+    )
     args = parser.parse_args()
-    sys.exit(asyncio.run(run(batch_size=args.batch_size, dry_run=args.dry_run)) or 0)
+    only_ids = {int(x) for x in args.ids.replace(" ", "").split(",") if x} if args.ids else None
+    sys.exit(
+        asyncio.run(run(batch_size=args.batch_size, dry_run=args.dry_run, only_ids=only_ids)) or 0
+    )

@@ -106,6 +106,14 @@ CHAIN_HOSTS = (
     "budgens.co.uk",
     "chevronlubricants.com",
     "lostek.com",
+    # Franchise and insurance-chain agent pages: an agent cannot fix head
+    # office's site, and head office does not buy from a cold email.
+    "statefarm.com",
+    "allstate.com",
+    "allstateagencies.com",
+    "nationwide.com",
+    "acceptanceinsurance.com",
+    "veloxinsurance.com",
 )
 
 # Page paths that only exist on listings, locators and profiles.
