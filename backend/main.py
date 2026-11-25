@@ -46,10 +46,10 @@ def status(db: Session = Depends(get_db)):
         "discovery_configured": bool(app_settings.locationiq_api_key),
         "enrichment_configured": bool(app_settings.hunter_api_key),
         "pagespeed_configured": bool(app_settings.pagespeed_api_key),
+        # A reply-to opt-out is a working opt-out, so a domain (and therefore
+        # an unsubscribe URL) is not required to be compliant.
         "outreach_compliance_configured": bool(
-            app_settings.sender_name
-            and app_settings.sender_physical_address
-            and app_settings.unsubscribe_base_url
+            app_settings.sender_name and app_settings.sender_physical_address
         ),
         "default_countries": app_settings.target_countries,
         "default_industries": app_settings.target_industries,

@@ -165,5 +165,40 @@ check(
 )
 
 print()
+print("=== 6. A reply-to opt-out replaces the unsubscribe link when there is no domain ===")
+NO_URL = dict(SENDER)
+NO_URL["unsubscribe_base_url"] = None
+draft = draft_outreach_email(
+    company_name="Acme Ltd",
+    contact_first_name=None,
+    has_website=True,
+    assessment_issues=[LCP],
+    **NO_URL,
+)
+body = draft["body"]
+check(
+    "Reply with \"stop\"" in body,
+    "a sender with no unsubscribe page still offers a working opt-out",
+)
+check(
+    "example.com" not in body and "unsubscribe" not in body.lower(),
+    "no placeholder or broken opt-out link is printed",
+)
+check(
+    "1 Test Street, Testville" in body and "Alex Dev" in body,
+    "the postal address and name CAN-SPAM asks for are still there",
+)
+check(
+    draft_outreach_email(
+        company_name="Acme Ltd",
+        contact_first_name=None,
+        has_website=True,
+        assessment_issues=[LCP],
+        **SENDER,
+    )["body"].count("Opt out here: https://example.test/unsubscribe") == 1,
+    "a configured unsubscribe URL is still used when one is set",
+)
+
+print()
 print("RESULT:", "all passed" if failures == 0 else "%d FAILED" % failures)
 raise SystemExit(1 if failures else 0)

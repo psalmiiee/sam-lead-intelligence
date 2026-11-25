@@ -119,10 +119,14 @@ def draft_outreach_email(
         # let the email assert something nobody has checked.
         raise ValueError("Cannot draft outreach: this lead's website status hasn't been checked yet.")
 
-    if not (sender_name and sender_physical_address and unsubscribe_base_url):
+    # CAN-SPAM needs a real sender name, a real postal address, and a working
+    # opt-out. A reply-to-opt-out is a working opt-out, so an unsubscribe URL
+    # is no longer required — a business with no domain must still be able to
+    # send email that is both honest and compliant.
+    if not (sender_name and sender_physical_address):
         raise OutreachComplianceNotConfigured(
-            "Sender Name, Physical Mailing Address, and Unsubscribe URL must all be set "
-            "on the Config screen before outreach drafts can be generated — these are "
+            "Sender Name and Physical Mailing Address must both be set on the "
+            "Config screen before outreach drafts can be generated — these are "
             "required for CAN-SPAM / GDPR-compliant email."
         )
 
@@ -134,6 +138,14 @@ def draft_outreach_email(
         if has_website
         else f"{company_name} — thought you might want a website"
     )
+
+    if unsubscribe_base_url:
+        opt_out_line = f"Don't want emails like this? Opt out here: {unsubscribe_base_url}"
+    else:
+        opt_out_line = (
+            'Don\'t want emails like this? Reply with "stop" and I won\'t contact '
+            "you again."
+        )
 
     body = f"""{greeting}
 
@@ -149,7 +161,7 @@ Best,
 ---
 {sender_name}
 {sender_physical_address}
-Don't want emails like this? Opt out here: {unsubscribe_base_url}
+{opt_out_line}
 """
 
     return {"subject": subject, "body": body}
