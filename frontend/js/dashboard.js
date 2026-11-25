@@ -460,12 +460,11 @@ function syncRefreshScopeFromLedger() {
   if (!els.refreshIssueSelect) return null;
   const supported = supportsRefreshIssue(ledgerIssue);
   els.refreshIssueSelect.value = supported ? ledgerIssue : "";
-  // "No Website Found" and "Not Checked" leads have no URL to re-check, so
-  // offer the web lookup by default for exactly those batches — without it
-  // every lead in them would be skipped and nothing could ever leave the view.
+  // "No Website Found" leads have no URL to re-check, so offer the web lookup
+  // by default for exactly that batch — without it every lead in it would be
+  // skipped and nothing could ever leave the view.
   if (els.refreshDiscoverMissing) {
-    els.refreshDiscoverMissing.checked =
-      ledgerIssue === "no_website" || ledgerIssue === "not_checked";
+    els.refreshDiscoverMissing.checked = ledgerIssue === "no_website";
   }
   return ledgerIssue && !supported ? ledgerIssue : null;
 }

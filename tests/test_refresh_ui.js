@@ -129,15 +129,21 @@ async function main() {
       check(values.includes(key), `option "${key}" exists`);
     }
     check(!values.includes("needs_followup"), "Ledger-only needs_followup is not offered");
-    check(values.length === 16, `all 16 refresh issues are offered (got ${values.length})`);
+    check(values.length === 9, `all 9 refresh issues are offered (got ${values.length})`);
     const ledgerValues = parseOptions(read("frontend/index.html"), "issueFilter").map((o) => o.value);
     check(
       values.every((v) => ledgerValues.includes(v)),
       "every refresh issue also exists in the Ledger dropdown"
     );
     check(ledgerValues.includes("needs_followup"), "Ledger keeps its reminder filter");
-    for (const key of ["no_viewport", "page_error", "js_errors", "accessibility", "seo", "partly_unchecked"]) {
-      check(ledgerValues.includes(key), `new finding filter "${key}" is in the Ledger dropdown`);
+    for (const key of ["page_error", "page_errors", "slow_lcp", "blocking_time"]) {
+      check(ledgerValues.includes(key), `pitchable finding filter "${key}" is in the Ledger dropdown`);
+    }
+    // Retired: these can never select a lead worth pitching, so offering them
+    // only added noise to the dropdown.
+    for (const key of ["not_checked", "partly_unchecked", "js_errors", "accessibility", "seo", "layout_shift", "no_viewport"]) {
+      check(!ledgerValues.includes(key), `retired filter "${key}" is gone from the Ledger`);
+      check(!values.includes(key), `retired filter "${key}" is gone from the refresh panel`);
     }
     check(!values.includes("needs_followup"), "reminder filter is still refresh-only excluded");
     // mobile_friendly only ever came from a Lighthouse audit Google no longer
@@ -183,9 +189,9 @@ async function main() {
     el(syncPage, "refreshPanel").scrollIntoView = () => {
       scrolled = true;
     };
-    el(syncPage, "issueFilter").value = "no_viewport";
+    el(syncPage, "issueFilter").value = "blocking_time";
     await el(syncPage, "refreshAllBtn").fire("click");
-    check(refreshSelect.value === "no_viewport", `Ledger issue was copied into the panel (got ${refreshSelect.value})`);
+    check(refreshSelect.value === "blocking_time", `Ledger issue was copied into the panel (got ${refreshSelect.value})`);
     check(scrolled, "the opened panel is scrolled into view");
 
     el(syncPage, "issueFilter").value = "needs_followup";
@@ -239,17 +245,17 @@ async function main() {
     await settle();
     const refreshSelect = el(scoped, "refreshIssueSelect");
     refreshSelect.options = parseOptions(read("frontend/index.html"), "refreshIssueSelect").map((o) => ({ value: o.value }));
-    el(scoped, "issueFilter").value = "partly_unchecked";
+    el(scoped, "issueFilter").value = "slow_lcp";
     el(scoped, "countryFilter").value = "GB";
     el(scoped, "industryFilter").value = "retail";
     el(scoped, "statusFilter").value = "New";
     await el(scoped, "refreshAllBtn").fire("click");
-    el(scoped, "refreshIssueSelect").value = "partly_unchecked";
-    el(scoped, "refreshIssueSelect").selectedOptions = [{ textContent: "Partly Unchecked" }];
+    el(scoped, "refreshIssueSelect").value = "slow_lcp";
+    el(scoped, "refreshIssueSelect").selectedOptions = [{ textContent: "Slow LCP" }];
     await el(scoped, "refreshPanel")._listeners.submit[0]({ preventDefault() {} });
     await settle();
     const post = scoped.fetchCalls.find((c) => c.method === "POST" && c.url.startsWith("/api/leads/refresh-all"));
-    check(post && post.url.includes("issue=partly_unchecked"), "issue included", post && post.url);
+    check(post && post.url.includes("issue=slow_lcp"), "issue included", post && post.url);
     check(post && post.url.includes("country=GB"), "country included", post && post.url);
     check(post && post.url.includes("industry=retail"), "industry included", post && post.url);
     check(post && post.url.includes("status=New"), "status included", post && post.url);

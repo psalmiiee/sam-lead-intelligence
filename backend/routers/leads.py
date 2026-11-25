@@ -51,7 +51,6 @@ SORT_OPTIONS = {
 # SQL-backed issues stay here; JSON-finding issues are listed below.
 ISSUE_FILTERS = {
     "no_website": lambda: Lead.has_website.is_(False),
-    "not_checked": lambda: Lead.has_website.is_(None),
     "no_ssl": lambda: Lead.has_ssl.is_(False),
     "low_performance": lambda: (Lead.performance_score.isnot(None)) & (Lead.performance_score < 50),
 }
@@ -87,11 +86,8 @@ def _ids_with_findings(db, wanted_ids):
 # The ids are stable; the human wording lives in the HTML dropdowns only.
 FINDING_ID_ISSUES = {
     "page_error": {"page_error"},
-    "js_errors": {"js_errors"},
-    "no_viewport": {"no_viewport"},
     "not_https": {"not_https"},
     "slow_lcp": {"slow_lcp"},
-    "layout_shift": {"layout_shift"},
     "blocking_time": {"blocking_time"},
     "no_title": {"no_title"},
     "no_meta_description": {"no_meta_description"},
@@ -105,14 +101,12 @@ FINDING_ID_ISSUES = {
 
 # Broader groups matching a finding's category, not a single id.
 FINDING_CATEGORY_ISSUES = {
-    "accessibility": {"accessibility"},
-    "seo": {"seo"},
     "page_errors": {"error"},
 }
 
 # Filters whose data lives in a JSON column. Python-side matching keeps this
 # working on both SQLite and any future Postgres database without vendor SQL.
-JSON_ISSUES = {"partly_unchecked"} | set(FINDING_ID_ISSUES) | set(FINDING_CATEGORY_ISSUES)
+JSON_ISSUES = set(FINDING_ID_ISSUES) | set(FINDING_CATEGORY_ISSUES)
 
 
 def _json_list(value):
@@ -133,9 +127,6 @@ def _ids_for_json_issue(db, issue):
     wanted_ids = FINDING_ID_ISSUES.get(issue)
     wanted_categories = FINDING_CATEGORY_ISSUES.get(issue)
     matching = []
-    if issue == "partly_unchecked":
-        rows = db.query(Lead.id, Lead.assessment_tool_notes).all()
-        return [lead_id for lead_id, notes in rows if _json_list(notes)]
 
     rows = db.query(Lead.id, Lead.assessment_findings).all()
     for lead_id, findings in rows:

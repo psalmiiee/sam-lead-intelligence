@@ -303,11 +303,9 @@ async def test_new_finding_issues_are_shared_between_ledger_and_refresh():
     print("\n=== 4. New finding issues filter the Ledger AND the refresh identically ===")
     cases = [
         ("page_error", {"id": "page_error", "category": "error"}, "https://page.example"),
-        ("js_errors", {"id": "js_errors", "category": "error"}, "https://js.example"),
-        ("no_viewport", {"id": "no_viewport", "category": "mobile"}, "https://mobile.example"),
-        ("accessibility", {"id": "low_contrast", "category": "accessibility"}, "https://a11y.example"),
-        ("seo", {"id": "no_title", "category": "seo"}, "https://seo.example"),
+        ("page_errors", {"id": "js_errors", "category": "error"}, "https://js.example"),
         ("slow_lcp", {"id": "slow_lcp", "category": "performance"}, "https://lcp.example"),
+        ("blocking_time", {"id": "blocking_time", "category": "performance"}, "https://block.example"),
     ]
     for issue, finding, url in cases:
         db = fresh_db()
@@ -344,23 +342,28 @@ async def test_new_finding_issues_are_shared_between_ledger_and_refresh():
         check(result["total"] == 1, f"refresh '{issue}' selects the same lead (got {result['total']})")
         check(seen == [url], f"refresh '{issue}' re-checks only that URL (got {seen})")
 
+    # Filters that can never select a lead with a sellable defect were retired
+    # from both dropdowns. The API must refuse them rather than quietly widen.
     db = fresh_db()
-    unchecked = add_lead(db, "Unchecked Ltd", has_website=None)
-    add_lead(db, "Checked Ltd", has_website=True)
-    check(
-        [lead.id for lead in leads_router.list_leads(issue="not_checked", db=db)] == [unchecked.id],
-        "not_checked finds only leads with has_website=None",
-    )
-
-    db = fresh_db()
-    partly = add_lead(
-        db, "Partly Ltd", url="https://partly.example", assessment_tool_notes=["PageSpeed timed out"]
-    )
-    add_lead(db, "Clear Ltd", url="https://clear.example", assessment_tool_notes=[])
-    check(
-        [lead.id for lead in leads_router.list_leads(issue="partly_unchecked", db=db)] == [partly.id],
-        "partly_unchecked finds leads with tool notes but no invented findings",
-    )
+    add_lead(db, "Untouched Ltd", url="https://untouched.example", has_website=True)
+    for retired in (
+        "not_checked",
+        "partly_unchecked",
+        "js_errors",
+        "accessibility",
+        "seo",
+        "layout_shift",
+        "no_viewport",
+    ):
+        try:
+            leads_router.list_leads(issue=retired, db=db)
+            raised = None
+        except leads_router.HTTPException as exc:
+            raised = exc
+        check(
+            raised is not None and raised.status_code == 400,
+            f"retired filter '{retired}' is refused with 400",
+        )
 
     # The pitch list must contain only leads with a confirmed, sellable defect:
     # a real measurement or a stored finding. An unknown ("not checked") is not
