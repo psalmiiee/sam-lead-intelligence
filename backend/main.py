@@ -56,6 +56,22 @@ def status(db: Session = Depends(get_db)):
     }
 
 
+@app.middleware("http")
+async def revalidate_frontend_files(request, call_next):
+    """
+    StaticFiles sends no Cache-Control at all, so the browser GUESSES how long
+    to keep dashboard.js and the rest — and it guesses generously. After an
+    edit it would keep running the old script, which looks exactly like the
+    change was never made. "no-cache" does not stop caching: it makes the
+    browser ask each time, and the ETag it sends back means an unchanged file
+    still costs one tiny 304 instead of a re-download.
+    """
+    response = await call_next(request)
+    if not request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 # Serve the plain HTML/CSS/JS frontend from the same origin so there's no
 # CORS friction during local development.
 app.mount("/", StaticFiles(directory="../frontend", html=True), name="frontend")
