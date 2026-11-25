@@ -173,9 +173,9 @@ function pitchForLead(lead) {
   if (perf !== null && perf !== undefined && perf < 50) {
     return { tag: "SPEED FIX", line: `PageSpeed ${perf}/100 on Google's own mobile test.` };
   }
-  if (hasFinding("slow_lcp")) {
-    return { tag: "SPEED FIX", line: "The main content takes too long to appear on a phone." };
-  }
+  // A slow largest image alone is NOT a pitch. It shows up on sites scoring
+  // 52-94, where the owner would rightly say the site works fine, so it is
+  // left out here exactly as it is left out of the backend's pitch list.
   return null;
 }
 

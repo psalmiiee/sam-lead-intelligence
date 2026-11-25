@@ -395,6 +395,16 @@ async def test_new_finding_issues_are_shared_between_ledger_and_refresh():
         has_website=True,
         assessment_findings=[{"id": "missing_alt", "category": "accessibility"}],
     )
+    # A slow largest image on an otherwise fast site is not sellable: the owner
+    # checks, sees a site scoring 78, and stops believing the email.
+    add_lead(
+        db,
+        "Lcp Only Ltd",
+        url="https://lcponly.example",
+        has_website=True,
+        performance_score=78,
+        assessment_findings=[{"id": "slow_lcp", "category": "performance"}],
+    )
     pitched = {lead.id for lead in leads_router.list_leads(issue="pitchable", db=db)}
     check(
         pitched == {slow.id, broken.id, no_site.id},
@@ -404,7 +414,7 @@ async def test_new_finding_issues_are_shared_between_ledger_and_refresh():
         all(
             lead.has_website is False
             or (lead.performance_score is not None and lead.performance_score < 50)
-            or any(f.get("id") in {"page_error", "slow_lcp"} for f in (lead.assessment_findings or []))
+            or any(f.get("id") == "page_error" for f in (lead.assessment_findings or []))
             for lead in leads_router.list_leads(issue="pitchable", db=db)
         ),
         "every pitchable lead has a confirmed defect behind it",

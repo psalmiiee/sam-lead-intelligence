@@ -59,7 +59,13 @@ ISSUE_FILTERS = {
 # their cooperation, and that costs the business money. Every entry is a
 # CONFIRMED measurement or a stored finding — never an unknown, and never a
 # note about a check that failed to run.
-PITCH_FINDING_IDS = {"page_error", "slow_lcp", "not_https"}
+#
+# A slow largest image (slow_lcp) is deliberately NOT here. It was measured on
+# 46 leads whose sites otherwise score 52-94, where the owner would check, see
+# a fast site, and disbelieve the email. A pitch has to be a defect they will
+# agree is a defect: no site, no padlock, unusable on a phone, a page that does
+# not load, or a Google mobile score under 50.
+PITCH_FINDING_IDS = {"page_error", "not_https"}
 
 
 def _pitchable_columns():
