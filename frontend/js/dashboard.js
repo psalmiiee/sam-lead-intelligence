@@ -91,6 +91,12 @@ function issueChipsForLead(lead) {
   const hasFinding = (id) => findings.some((f) => f.id === id);
   const hasCategory = (name) => findings.some((f) => f.category === name);
 
+  // Not a defect, but it changes how everything else reads: these numbers
+  // were measured on somebody else's page, so nothing below may be pitched.
+  if (lead.website_is_own === false) {
+    const why = lead.website_own_note ? escapeHtml(lead.website_own_note) : "";
+    chips.push(`<span class="issue-chip unchecked" title="${why}">NOT THEIR SITE</span>`);
+  }
   // A page that errors is the most serious thing we can report, so it leads.
   if (hasFinding("page_error")) {
     chips.push(`<span class="issue-chip broken">PAGE ERRORS</span>`);
@@ -148,6 +154,9 @@ function issueChipsForLead(lead) {
 // on the phone their customers use. Every branch reads a confirmed value or a
 // stored finding — nothing is inferred, and "not checked" never appears here.
 function pitchForLead(lead) {
+  // The saved address is not this business's own page — measured defects on a
+  // directory or a chain site say nothing about them, so there is no pitch.
+  if (lead.website_is_own === false) return null;
   const findings = Array.isArray(lead.assessment_findings) ? lead.assessment_findings : [];
   const hasFinding = (id) => findings.some((f) => f && f.id === id);
   const perf = lead.performance_score;

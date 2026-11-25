@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from db.config_service import get_app_settings
 from db.database import commit_or_rollback, get_db
 from db.models import DecisionMaker, DealOutcome, Lead, LeadActivity, LeadStatus, SuppressionEntry
-from modules import discovery, enrichment, outreach, scoring, site_assessment, website_lookup
+from modules import discovery, enrichment, outreach, own_site, scoring, site_assessment, website_lookup
 from modules.discovery import DiscoveryNotConfigured, DiscoveryRequestFailed
 from modules.enrichment import EnrichmentFailed, EnrichmentNotConfigured
 from modules.outreach import OutreachComplianceNotConfigured
@@ -169,7 +169,13 @@ def apply_issue_filter(query, issue, db, *, allow_followup=True):
             lead_id
             for (lead_id,) in db.query(Lead.id).filter(_pitchable_columns()).all()
         )
-        return query.filter(Lead.id.in_(ids))
+        # A defect measured on a directory, a marketplace or head office's chain
+        # site is not this business's problem, so that address cannot be
+        # pitched even though the measurement itself is real. NULL stays in:
+        # "cannot tell" is not "not theirs".
+        return query.filter(
+            Lead.id.in_(ids), Lead.website_is_own.isnot(False)
+        )
 
     condition = ISSUE_FILTERS.get(issue)
     if condition is not None:
@@ -610,6 +616,12 @@ async def _store_assessment(
  lead.mobile_friendly = assessment.get("mobile_friendly")
  lead.has_viewport = assessment.get("has_viewport")
  lead.has_ssl = assessment.get("has_ssl")
+ # Whether the page we just measured belongs to this business at all. It is
+ # decided from the saved address, not the measurement, and stored beside the
+ # result so the pitch list can refuse somebody else's page.
+ is_own, own_reason = own_site.classify(lead.company_name, lead.website_url)
+ lead.website_is_own = is_own
+ lead.website_own_note = own_reason
  lead.assessment_issues = assessment.get("assessment_issues")
  lead.assessment_findings = assessment.get("assessment_findings")
  lead.assessment_tool_notes = assessment.get("assessment_tool_notes")

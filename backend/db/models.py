@@ -106,6 +106,14 @@ class Lead(Base):
 
     has_ssl = Column(Boolean, nullable=True)
 
+    # Is the saved address the business's OWN site? Three-state, like every
+    # other check here: True (matches the business), False (a directory, a
+    # marketplace or head office's chain site), None (cannot tell from the
+    # address — never treated as False). A lead measured on somebody else's
+    # page must not be pitched about that page's defects.
+    website_is_own = Column(Boolean, nullable=True)
+    website_own_note = Column(String, nullable=True)
+
     # Human-readable finding strings. Real, observed defects ONLY — anything
     # that merely says "we could not check" belongs in assessment_tool_notes.
     # Kept as plain strings because outreach.py and the printable report read

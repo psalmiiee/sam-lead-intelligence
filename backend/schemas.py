@@ -40,6 +40,8 @@ class LeadOut(BaseModel):
     mobile_friendly: bool | None
     has_viewport: bool | None
     has_ssl: bool | None
+    website_is_own: bool | None
+    website_own_note: str | None
     assessment_issues: list[str] | None
     assessment_findings: list[dict] | None
     assessment_tool_notes: list[str] | None
