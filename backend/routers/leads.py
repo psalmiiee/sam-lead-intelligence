@@ -5,7 +5,7 @@ import time
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from db.config_service import get_app_settings
@@ -32,13 +32,70 @@ def _log_activity(db: Session, lead_id: int, event_type: str, description: str):
 
 router = APIRouter(prefix="/api/leads", tags=["leads"])
 
+def _pitch_strength():
+    """
+    How strong the pitch is: the tier of the most visible CONFIRMED defect.
+
+    This is NOT the lead score. lead_score estimates how attractive a business
+    looks (industry, size, deal value) and is null whenever the site could not
+    be measured — so a shop with a dead website scores nothing and sorts to the
+    bottom of a score sort, which is exactly backwards for sending. Ordering
+    by what was actually proven puts it first instead.
+
+    Tiered by how undeniable the problem is to the owner:
+      0 site offline / domain does not resolve / connection refused
+      1 browser security warning (no SSL, mixed content)
+      2 site unusable on a phone (no viewport)
+      3 slow page (a measured delay, or a performance score under 50)
+      4 scripts throwing errors on the page
+      5 only lesser findings (contrast, alt text, meta description, links)
+
+    Slow outranks broken scripts on purpose: a page that takes 18 seconds is
+    something the owner can watch happen themselves and cannot argue with,
+    whereas one console error is easy to dismiss as harmless. A lead with both
+    takes the stronger tier, so it is not pushed down by the weaker symptom.
+
+    Only confirmed findings reach the pitch list in the first place, so a tier
+    here never claims an unknown check failed.
+    """
+    findings = func.coalesce(Lead.assessment_findings, "")
+    return case(
+        (findings.like('%"site_offline"%'), 0),
+        (
+            Lead.has_ssl.is_(False)
+            | findings.like('%"no_ssl"%')
+            | findings.like('%"not_https"%'),
+            1,
+        ),
+        (
+            Lead.has_viewport.is_(False) | findings.like('%"no_viewport"%'),
+            2,
+        ),
+        (
+            findings.like('%"slow_lcp"%')
+            | (Lead.performance_score.isnot(None) & (Lead.performance_score < 50)),
+            3,
+        ),
+        (findings.like('%"js_errors"%'), 4),
+        else_=5,
+    )
+
+
 SORT_OPTIONS = {
-    "date_desc": lambda: Lead.created_at.desc(),
-    "date_asc": lambda: Lead.created_at.asc(),
-    "score_desc": lambda: Lead.lead_score.desc().nullslast(),
-    "score_asc": lambda: Lead.lead_score.asc().nullsfirst(),
-    "name_asc": lambda: Lead.company_name.asc(),
-    "name_desc": lambda: Lead.company_name.desc(),
+    "date_desc": lambda: (Lead.created_at.desc(),),
+    "date_asc": lambda: (Lead.created_at.asc(),),
+    "score_desc": lambda: (Lead.lead_score.desc().nullslast(),),
+    "score_asc": lambda: (Lead.lead_score.asc().nullsfirst(),),
+    "name_asc": lambda: (Lead.company_name.asc(),),
+    "name_desc": lambda: (Lead.company_name.desc(),),
+    # Strongest pitch first. Inside the slow tier the worst score leads, so a
+    # 18/100 page precedes a 48/100 one; names are the last, stable tiebreak.
+    "pitch_desc": lambda: (
+        _pitch_strength(),
+        Lead.performance_score.asc().nullslast(),
+        Lead.lead_score.desc().nullslast(),
+        Lead.company_name.asc(),
+    ),
 }
 
 # Maps an issue-type filter value to the real CONFIRMED-finding condition
@@ -222,7 +279,7 @@ def list_leads(
     if order_fn is None:
         raise HTTPException(status_code=400, detail=f"Unknown sort option: {sort!r}")
 
-    return query.order_by(order_fn()).all()
+    return query.order_by(*order_fn()).all()
 
 
 @router.get("/deleted", response_model=list[LeadOut])
