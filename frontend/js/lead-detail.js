@@ -551,11 +551,17 @@ async function handleOpenEmailApp() {
     return;
   }
 
-  const { url, bodyIncluded, recipientIncluded } = buildMailtoUrl(els.dmEmail.value, subject, body);
+  // Gmail's web compose, not a mailto: link — on this machine the mailto:
+  // handler opens the Gmail desktop app, and the user wants the browser tab.
+  const { url, bodyIncluded, recipientIncluded } = buildGmailComposeUrl(
+    els.dmEmail.value,
+    subject,
+    body
+  );
 
   if (!bodyIncluded) {
-    // Email apps cut off or ignore very long mailto links, and a silently
-    // truncated email is worse than one extra paste.
+    // Gmail's compose window ignores a very long pre-filled address, and a
+    // silently empty compose window is worse than one extra paste.
     let copied = false;
     try {
       await navigator.clipboard.writeText(body);
@@ -565,16 +571,18 @@ async function handleOpenEmailApp() {
     }
     showToast(
       copied
-        ? "Draft is too long to pass to an email app, so it's copied to your clipboard — paste it into the new email."
-        : "Draft is too long to pass to an email app — use Copy to Clipboard, then paste it into the new email."
+        ? "Draft is too long to pass to Gmail, so it's copied to your clipboard — paste it into the compose window."
+        : "Draft is too long to pass to Gmail — use Copy to Clipboard, then paste it in."
     );
   } else if (!recipientIncluded) {
-    showToast("Opened without a recipient — this lead has no valid email yet. Nothing is sent until you press Send.");
+    showToast("Opened a Gmail draft with no recipient — this lead has no valid email yet. Nothing is sent until you press Send.");
   } else {
-    showToast("Opened in your email app. Nothing is sent until you press Send — then click Mark Sent & Log.");
+    showToast("Opened a Gmail compose tab. Nothing is sent until you press Send — then click Mark Sent & Log.");
   }
 
-  window.location.href = url;
+  // A new tab, so the lead screen stays where it is. Opened from a click,
+  // so the pop-up blocker allows it.
+  window.open(url, "_blank", "noopener");
 }
 
 async function init() {

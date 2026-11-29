@@ -39,6 +39,47 @@ function buildMailtoUrl(to, subject, body, maxLength = MAILTO_MAX_LENGTH) {
   return { url: `${head}?subject=${encodedSubject}`, bodyIncluded: false, recipientIncluded };
 }
 
+// Gmail's web compose window can be pre-filled straight from a URL, which
+// avoids the mailto: handler on this machine opening the Gmail desktop app.
+// Addresses never passed to a mailto: handler, so a browser that has no
+// email app set no longer swallows the click.
+//
+// Gmail accepts a much longer address than a mailto: link, but not an
+// unlimited one — past a few thousand characters its compose window opens
+// empty. Same rule as above: drop the body rather than risk a cut-off draft.
+const GMAIL_MAX_LENGTH = 7000;
+
+/**
+ * @returns {{url: string, bodyIncluded: boolean, recipientIncluded: boolean}}
+ */
+function buildGmailComposeUrl(to, subject, body, maxLength = GMAIL_MAX_LENGTH) {
+  const recipientIncluded = looksLikeEmail(to);
+  const head = "https://mail.google.com/mail/?view=cm&fs=1&tf=1";
+  const recipient = recipientIncluded
+    ? `&to=${encodeURIComponent(String(to).trim())}`
+    : "";
+  const encodedSubject = encodeURIComponent(subject || "");
+  // Newlines are left as-is: Gmail's compose decodes them exactly, so the
+  // draft arrives with the same line breaks the user read on screen.
+  const encodedBody = encodeURIComponent(String(body || ""));
+
+  const full = `${head}${recipient}&su=${encodedSubject}&body=${encodedBody}`;
+  if (full.length <= maxLength) {
+    return { url: full, bodyIncluded: true, recipientIncluded };
+  }
+  return {
+    url: `${head}${recipient}&su=${encodedSubject}`,
+    bodyIncluded: false,
+    recipientIncluded,
+  };
+}
+
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { MAILTO_MAX_LENGTH, looksLikeEmail, buildMailtoUrl };
+  module.exports = {
+    MAILTO_MAX_LENGTH,
+    GMAIL_MAX_LENGTH,
+    looksLikeEmail,
+    buildMailtoUrl,
+    buildGmailComposeUrl,
+  };
 }
