@@ -359,7 +359,67 @@ Everything in this section was written **in place** with direct file access (the
 12. **Outreach wording and the compliance footer.** "for small and mid-sized businesses" is now "for **various businesses and business organizations**" in `modules/outreach.py` and in all 36 stored drafts — the user's own correction. The footer sign-off now matches Config exactly: `Samuel Ajayi` / `General Hospital, Omu-Aran 251103, Kwara, Nigeria` (verified against `app_settings.sender_name` and `.sender_physical_address` on 2026-11-29). `CLAUDE.md` §2 was corrected to describe the Gmail-compose behaviour and to record that the user refused storing mailbox credentials (2026-11-27).
 13. **New client deliverable (not app code):** `norfolk-hideaways-website-suggestions.md` — a three-point plain-language recommendations document for Norfolk Hideaways, built from a live PageSpeed run.
 
-**Honest limits for this section:** the pitch list, own-site judgement, site-offline finding and Gmail button have been unit-tested but **not** each seen in the running browser by the user since the changes; the 36 stored drafts were written against measurements taken at the time and are not re-verified when sent (see the re-check rule in memory / section 9).
+**Honest limits for this section:** the pitch list, own-site judgement, site-offline finding and Gmail button have been unit-tested but **not** each seen in the running browser by the user since the changes; the 36 stored drafts were written against measurements taken at the time and are not re-verified when sent (see the re-check rule in 5.9).
+
+---
+
+### 5.9 Outreach rules and the approved template (house style)
+
+These are the user's own standing decisions, given between 2026-11-25 and 2026-11-28. They are repeated in `CLAUDE.md` §2; this is the long form.
+
+**The rules**
+
+1. **Wording.** "I build and fix websites for **various businesses and business organizations**." Never "small and mid-sized businesses" or "small businesses" — the user sells to law firms, an academy, an optometrists' college and a capital firm, and the narrow phrase lowers how large prospects rank him.
+2. **Sign-off.** "Best,\nSam". "Sam" is what he is called; `Samuel Ajayi` is his full name and is also correct. Neither is a bug.
+3. **Compliance footer.** A blank line, `---`, then the name and the postal address from `app_settings.sender_physical_address` (currently `General Hospital, Omu-Aran 251103, Kwara, Nigeria` — the user changed it to match his Gmail account), then the opt-out line. With no unsubscribe URL configured the opt-out is **reply "stop"**; the old `example.com` placeholder is gone (`63b8c51`). Compliance needs the sender name and postal address only.
+4. **Re-check before sending.** Run the assessment per lead immediately before its email goes out, then make the draft match what the site does today. No batch refreshes, no batch rewrites.
+5. **Two or three suggestions, maximum.** A follow-up document stays at two or three points. The email promises "two or three specific fixes", so a seven-point audit dump contradicts it. This was an explicit correction from the user.
+6. **Plain language.** Findings in plain English, never metric jargon ("Cumulative Layout Shift measured 0.556" is not acceptable in a prospect email). No tool diagnostics of any kind — `outreach.py`'s `TOOL_NOTE_PREFIXES` filters stored notes, but a newly written draft must not contain them either.
+7. **Never sends.** Drafts only; "Open in Gmail" pre-fills the web compose window and the user presses Send (5.8.11). No credentials are stored, ever.
+
+**The template — the approved draft on lead 134 (Max Wiley & Co.)**, reproduced word for word from `outreach_email_body`; only the line wrapping is reflowed, and the subject line is shown for context because it is stored in its own column. Before writing any draft, read this row from the database (`SELECT outreach_email_body FROM leads WHERE id = 134`) rather than trusting this copy, because that row is the reference the user actually approved.
+
+```
+Subject: maxwileysolicitors.co.uk shows a 'Not secure' warning
+
+Hi there,
+
+When I opened maxwileysolicitors.co.uk, the browser flagged the connection as
+'not secure' - the certificate isn't trusted, and 11 items on the page load
+without encryption. So a visitor gets a warning before they reach you and for a
+firm asking people to trust it and have some peace of mind on their legal
+problems, the error on your website sounds like bad luck because the warning
+suggests the people behind the site are not careful, and that could raise
+doubts in the mind of someone who was looking for a solicitor.
+
+However, on a mobile phone the site also shows a full desktop layout shrunk
+down, making the text too small to read without pinching the screen. Simply
+because the desktop layout is trying to fit itself on a phone screen which
+shouldn't be designed that way, the website should have both a desktop screen
+and the mobile phone screen layout.
+
+I build and fix websites for various businesses and business organizations.
+Want me to send you two or three specific fixes? Free, no obligation either
+way.
+
+Best,
+Sam
+
+---
+Samuel Ajayi
+General Hospital, Omu-Aran 251103, Kwara, Nigeria
+Don't want emails like this? Reply with "stop" and I won't contact you again.
+```
+
+**The shape to copy** (this is the part that matters — the wording above is one instance of it):
+
+1. **Opening finding.** Name the site, say what the browser or the test actually showed, in plain words, with the one real number.
+2. **Consequence, tied to that business.** "…for a firm asking people to trust it… sounds like bad luck because…, and that could raise doubts in the mind of someone who was looking for a solicitor." The consequence is specific to what the business does, not a generic "this hurts conversions".
+3. **Second finding, introduced with "However, …"**, then "**Simply because** … **, the website should** …" — one sentence of cause, one of the fix.
+4. **The offer.** The "various businesses and business organizations" line, then "Want me to send you two or three specific fixes? Free, no obligation either way."
+5. **Sign-off and footer** as above.
+
+The alternating rhythm ("…sounds like bad luck because…" / "However, … Simply because…") is deliberate: two findings, each explained through its effect on that specific business, and no third. See 5.8.10 for the script that restores these drafts after "Generate email" overwrites them.
 
 ---
 
