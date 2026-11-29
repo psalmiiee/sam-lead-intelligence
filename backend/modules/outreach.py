@@ -151,7 +151,7 @@ def draft_outreach_email(
 
 {issue_sentence}.
 
-I'm {sender_name}, and I do {sender_service_description} for small and mid-sized businesses. If it's useful, I'd be glad to send over a couple of specific suggestions — no obligation either way.
+I'm {sender_name}, and I do {sender_service_description} for various businesses and business organizations. If it's useful, I'd be glad to send over a couple of specific suggestions — no obligation either way.
 
 Would you be open to a short reply, either way?
 

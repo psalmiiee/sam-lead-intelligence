@@ -15,6 +15,9 @@ leads.db.bak
 leads-backup-before-migration.db
 *.db
 *.db.bak
+# Timestamped copies made by the one-off scripts, e.g.
+# leads.db.bak-before-draft-20261128-104433. Same data, same keys.
+*.db.bak-*
 *.db-journal
 *.db-wal
 *.db-shm

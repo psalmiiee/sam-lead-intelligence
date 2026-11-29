@@ -11,8 +11,8 @@ import sys
 
 FOOTER = (
     "\n\n---\n"
-    "Sam\n"
-    "350 Kwara, Ilorin, Nigeria\n"
+    "Samuel Ajayi\n"
+    "General Hospital, Omu-Aran 251103, Kwara, Nigeria\n"
     "Don't want emails like this? Reply with \"stop\" and I won't contact you again.\n"
 )
 
@@ -25,7 +25,7 @@ EMAILS = {
 
 I tested your online ordering page this morning: the main content takes about 5.8 seconds to appear, against the 2.5 seconds Google treats as good. Two of the scripts on the page also throw errors while it loads, which is often what makes a menu or an order button fail when someone is hungry and impatient.
 
-I build and fix websites for small businesses. If it's useful, I'll send you two or three specific fixes for that page - free, no obligation.
+I build and fix websites for various businesses and business organizations. If it's useful, I'll send you two or three specific fixes for that page - free, no obligation.
 
 Would you like me to?
 
@@ -39,7 +39,7 @@ When I opened maxwileysolicitors.co.uk, the browser flagged the connection as no
 
 On a phone the site also shows the full desktop layout shrunk down, so the text is too small to read without pinching.
 
-I build and fix websites for small businesses. Want me to send two or three specific fixes? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific fixes? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -51,7 +51,7 @@ I tested redbird.la: the page re-arranges itself while it loads. I measured the 
 
 The main content also takes about 6.8 seconds to appear on a normal connection.
 
-I build and fix websites for small businesses. If it's useful I'll send you two or three specific fixes - free, no obligation.
+I build and fix websites for various businesses and business organizations. If it's useful I'll send you two or three specific fixes - free, no obligation.
 
 Would you like me to?
 
@@ -65,7 +65,7 @@ I tested puckator.co.uk this morning: the main content of the page took about 78
 
 Six scripts on the page also throw errors while loading, which is often the underlying cause of a delay like that.
 
-I build and fix websites for small businesses. Want me to send two or three specific fixes? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific fixes? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -77,7 +77,7 @@ I ran collegetownproperties.com through Google's page speed test: it scored 37 o
 
 If a student is comparing apartments on their phone, a page that slow is a real chance of losing the enquiry.
 
-I build and fix websites for small businesses. If it's useful I'll send you two or three specific fixes - free, no obligation.
+I build and fix websites for various businesses and business organizations. If it's useful I'll send you two or three specific fixes - free, no obligation.
 
 Would you like me to?
 
@@ -91,7 +91,7 @@ I tested cooktolley.com: the main content takes about 17.8 seconds to appear, ag
 
 Two parts of the page also load without encryption, which can make browsers mark the site 'Not secure'. And 23 blocks of text are hard to read against their background, especially on a phone in daylight.
 
-I build and fix websites for small businesses. Want me to send two or three specific fixes? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific fixes? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -103,7 +103,7 @@ I tested fastlaneautoshop.co.uk: on a phone it shows the shrunken desktop page r
 
 The page is also slow - the main content takes about 15.4 seconds to appear against the 2.5 seconds Google treats as good - and 19 images have no text description.
 
-I build and fix websites for small businesses. If it's useful I'll send two or three specific fixes - free, no obligation.
+I build and fix websites for various businesses and business organizations. If it's useful I'll send two or three specific fixes - free, no obligation.
 
 Would you like me to?
 
@@ -117,7 +117,7 @@ I tested newmanortho.com: the main content takes about 12.1 seconds to appear, a
 
 Six blocks of text are also hard to read against their background, and six links are named 'click here' or 'read more', which tells a visitor - and Google - nothing about where they lead.
 
-I build and fix websites for small businesses. Want me to send two or three specific fixes? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific fixes? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -129,7 +129,7 @@ I had a look at holt.parish.uk. The page has no description tag, so when it appe
 
 Both are small fixes, but they change what people see before they ever click through to you.
 
-I build and fix websites for small businesses. If it's useful I'll send two or three specific fixes - free, no obligation.
+I build and fix websites for various businesses and business organizations. If it's useful I'll send two or three specific fixes - free, no obligation.
 
 Would you like me to?
 
@@ -143,7 +143,7 @@ I tested your general and family dentistry page: the main content takes about 12
 
 Six blocks of text are hard to read against their background, and three links are named 'click here'.
 
-I build and fix websites for small businesses. Want me to send two or three specific fixes? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific fixes? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -155,7 +155,7 @@ I tested nfumutual.co.uk: the page moves while it loads. I measured the instabil
 
 The main content also takes about 5.8 seconds to appear.
 
-I build and fix websites for small businesses. If it's useful I'll send you two or three specific fixes - free, no obligation.
+I build and fix websites for various businesses and business organizations. If it's useful I'll send you two or three specific fixes - free, no obligation.
 
 Would you like me to?
 
@@ -169,7 +169,7 @@ I tested the About page on college-optometrists.org: the main content takes abou
 
 Four links on the page also have no text a screen reader can announce, so someone using one hears nothing when they tab to them, and one block of text is hard to read against its background.
 
-I build and fix websites for small businesses. Want me to send two or three specific fixes? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific fixes? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -181,7 +181,7 @@ I tested eaoo.online: the main content takes about 11 seconds to appear, against
 
 Separately, 17 links on the page are named 'click here' or 'read more', which tells a visitor and Google nothing about where they go.
 
-I build and fix websites for small businesses. If it's useful I'll send two or three specific fixes - free, no obligation.
+I build and fix websites for various businesses and business organizations. If it's useful I'll send two or three specific fixes - free, no obligation.
 
 Would you like me to?
 
@@ -195,7 +195,7 @@ I tested sovereigngroup.com: the main content takes about 12 seconds to appear, 
 
 Six links on the page have no text a screen reader can announce, three blocks of text are hard to read against their background, and six links are named 'click here' or 'read more'.
 
-I build and fix websites for small businesses. Want me to send two or three specific fixes? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific fixes? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -207,7 +207,7 @@ I tested atlantaluxurywindowtinting.com: 56 scripts on the page throw errors whi
 
 The main content also takes about 5.9 seconds to appear, against the 2.5 seconds Google treats as good.
 
-I build and fix websites for small businesses. If it's useful I'll send you two or three specific fixes - free, no obligation.
+I build and fix websites for various businesses and business organizations. If it's useful I'll send you two or three specific fixes - free, no obligation.
 
 Would you like me to?
 
@@ -221,7 +221,7 @@ I tested crayfordandabbsltd.co.uk: the main content takes about 18 seconds to ap
 
 Nine links also have no text a screen reader can announce.
 
-I build and fix websites for small businesses. Want me to send two or three specific fixes? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific fixes? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -233,7 +233,7 @@ I had a look at the contact page on nashcocapital.com. It has no description tag
 
 For a capital firm, what shows up on that search result is often the first impression.
 
-I build and fix websites for small businesses. If it's useful I'll send two or three specific fixes - free, no obligation.
+I build and fix websites for various businesses and business organizations. If it's useful I'll send two or three specific fixes - free, no obligation.
 
 Would you like me to?
 
@@ -247,7 +247,7 @@ I tested roccoseuropeangarage.com: the main content takes about 16.6 seconds to 
 
 Four blocks of text are also hard to read against their background, especially outdoors in daylight.
 
-I build and fix websites for small businesses. Want me to send two or three specific fixes? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific fixes? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -259,7 +259,7 @@ I tested lawofficeofdavidcrowe.com: on a phone it shows the desktop layout shrun
 
 Two scripts on the page also throw errors while loading, and the page doesn't declare its language, which screen readers rely on.
 
-I build and fix websites for small businesses. If it's useful I'll send two or three specific fixes - free, no obligation.
+I build and fix websites for various businesses and business organizations. If it's useful I'll send two or three specific fixes - free, no obligation.
 
 Would you like me to?
 
@@ -273,7 +273,7 @@ I tested bigskiesestates.co.uk. The page has no description tag, so Google write
 
 Individually small things, but they're what people see before they click through.
 
-I build and fix websites for small businesses. Want me to send two or three specific fixes? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific fixes? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -285,7 +285,7 @@ I tested concordiafoundation.com: on a phone it shows the shrunken desktop page 
 
 The main content also takes about 13.9 seconds to appear, and there's no description tag, so Google invents the summary for your search listing.
 
-I build and fix websites for small businesses. If it's useful I'll send two or three specific fixes - free, no obligation.
+I build and fix websites for various businesses and business organizations. If it's useful I'll send two or three specific fixes - free, no obligation.
 
 Would you like me to?
 
@@ -299,7 +299,7 @@ I tested athensorthopedicclinic.com. The page has no description tag, so Google 
 
 The speed side is fine - this one is about the small things that shape what patients see before they click through.
 
-I build and fix websites for small businesses. Want me to send two or three specific fixes? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific fixes? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -311,7 +311,7 @@ I tested vancave.com: the site is served over a plain http connection, and three
 
 The page also doesn't declare its language, so screen readers can't tell whether to read it as English.
 
-I build and fix websites for small businesses. If it's useful I'll send two or three specific fixes - free, no obligation.
+I build and fix websites for various businesses and business organizations. If it's useful I'll send two or three specific fixes - free, no obligation.
 
 Would you like me to?
 
@@ -325,7 +325,7 @@ I tried to look at gumucioplasticsurgery.com and it doesn't open at all: the dom
 
 If the practice has moved to a different address, that's a five-minute fix; if not, it's costing you every enquiry that tries.
 
-I build and fix websites for small businesses. Want me to take a proper look and send you two or three specific options? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to take a proper look and send you two or three specific options? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -337,7 +337,7 @@ I tried to look at motherphoathensga.com and it doesn't open at all: the domain 
 
 If it has moved, pointing the old address at the new site is a small job; if not, it's enquiries going nowhere.
 
-I build and fix websites for small businesses. Want me to send two or three specific options? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific options? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -349,7 +349,7 @@ When I tried to open indigoathens.com, the browser refused the secure connection
 
 I couldn't complete a full test of the site because of that, but a certificate is usually a quick, cheap fix.
 
-I build and fix websites for small businesses. If it's useful I'll send you two or three specific options - free, no obligation.
+I build and fix websites for various businesses and business organizations. If it's useful I'll send you two or three specific options - free, no obligation.
 
 Would you like me to?
 
@@ -363,7 +363,7 @@ I tried to look at jist-cafe.wa-cafe.com and it doesn't open: the domain doesn't
 
 If the cafe has moved sites, the old address should point at the new one so nothing is lost.
 
-I build and fix websites for small businesses. Want me to send two or three specific options? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific options? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -375,7 +375,7 @@ I tried to open liskeardworkshed.co.uk and the connection was refused, with the 
 
 I couldn't complete a full test of the site because it wouldn't load for me, but a certificate problem is usually a quick, cheap fix - and it's the first thing anyone sees.
 
-I build and fix websites for small businesses. If it's useful I'll send two or three specific options - free, no obligation.
+I build and fix websites for various businesses and business organizations. If it's useful I'll send two or three specific options - free, no obligation.
 
 Would you like me to?
 
@@ -389,7 +389,7 @@ I tried to look at northnorfolkinsurance.co.uk and it doesn't open at all: the d
 
 If the firm has moved to a different site, redirecting the old address is a small job.
 
-I build and fix websites for small businesses. Want me to send two or three specific options? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific options? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -401,7 +401,7 @@ I tried to look at firstformowers.co.uk - the address I found for the business -
 
 If the business has moved sites, the old address should point at the new one so that traffic isn't lost.
 
-I build and fix websites for small businesses. Want me to send two or three specific options? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific options? Free, no obligation either way.
 
 """ + SIGN,
     ),
@@ -413,7 +413,7 @@ I tried to look at healthunicornmike.com and it doesn't open at all: the domain 
 
 If the business has a newer site, the old address should point at it.
 
-I build and fix websites for small businesses. Want me to send two or three specific options? Free, no obligation either way.
+I build and fix websites for various businesses and business organizations. Want me to send two or three specific options? Free, no obligation either way.
 
 """ + SIGN,
     ),
