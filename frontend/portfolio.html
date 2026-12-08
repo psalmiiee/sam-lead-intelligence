@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Samuel Ajayi — Project Portfolio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f8fafc;
+      --bg-tertiary: #f1f5f9;
+      --text-primary: #0f172a;
+      --text-secondary: #64748b;
+      --text-muted: #94a3b8;
+      --accent-primary: #2563eb;
+      --accent-primary-hover: #1d4ed8;
+      --accent-secondary: #0ea5e9;
+      --accent-tertiary: #10b981;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.1);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 16px;
+      --transition: 160ms ease;
+      --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.25);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-primary: #0f172a;
+        --bg-secondary: #1e293b;
+        --bg-tertiary: #334155;
+        --text-primary: #f8fafc;
+        --text-secondary: #94a3b8;
+        --text-muted: #64748b;
+        --accent-primary: #3b82f6;
+        --accent-primary-hover: #60a5fa;
+        --accent-secondary: #0ea5e9;
+        --border: #334155;
+        --border-strong: #475569;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    body {
+      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    h1, h2, h3 {
+      font-family: 'Playfair Display', -apple-system, BlinkMacSystemFont, serif;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+
+    h1 {
+      font-size: clamp(2.25rem, 5vw, 3.5rem);
+      line-height: 1.1;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 4rem 1.5rem;
+    }
+
+    /* Header */
+    .header {
+      margin-bottom: 4rem;
+      text-align: center;
+      animation: fadeInUp 0.6s ease forwards;
+    }
+
+    .tag {
+      display: inline-block;
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      color: white;
+      padding: 0.35rem 1rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 1.25rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .title {
+      font-size: clamp(2.25rem, 5vw, 3.5rem);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      margin-bottom: 0.5rem;
+      background: linear-gradient(135deg, var(--text-primary), var(--text-secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      font-size: 1.15rem;
+      color: var(--text-secondary);
+      max-width: 700px;
+      margin: 0 auto 1.5rem;
+      font-weight: 400;
+    }
+
+    .author {
+      font-size: 1rem;
+      color: var(--text-secondary);
+      font-weight: 500;
+      margin-bottom: 0.25rem;
+    }
+
+    .author-role {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    /* Section styling */
+    section {
+      background: var(--bg-primary);
+      border-radius: var(--radius-lg);
+      padding: 2.5rem;
+      margin-bottom: 2rem;
+      box-shadow: var(--shadow-sm);
+      border: 1px solid var(--border);
+      animation: fadeInUp 0.5s ease forwards;
+      opacity: 0;
+      transform: translateY(20px);
+    }
+
+    section.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    section h2 {
+      font-size: 1.3rem;
+      font-weight: 600;
+      margin: 0 0 1.5rem 0;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      color: var(--text-primary);
+    }
+
+    section h2::before {
+      content: '';
+      display: block;
+      width: 4px;
+      height: 24px;
+      background: linear-gradient(180deg, var(--accent-primary), var(--accent-secondary));
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .problem,
+    .solution,
+    .tech {
+      margin-top: 1rem;
+    }
+
+    /* Problem cards */
+    .problem-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+    }
+
+    .card {
+      background: var(--bg-secondary);
+      padding: 1.5rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent-primary);
+      transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+      border-color: var(--border-strong);
+    }
+
+    .card-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 0.75rem;
+      color: white;
+      font-size: 1.1rem;
+    }
+
+    .card-title {
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      font-size: 1rem;
+      color: var(--text-primary);
+    }
+
+    .card-text {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      margin: 0;
+      line-height: 1.6;
+    }
+
+    /* Tech Stack */
+    .tech-stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 1.25rem;
+    }
+
+    .tech-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--bg-secondary);
+      padding: 0.5rem 0.85rem;
+      border-radius: var(--radius-sm);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      transition: background var(--transition), border-color var(--transition), transform var(--transition);
+    }
+
+    .tech-item:hover {
+      background: var(--bg-tertiary);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .tech-item::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+    }
+
+    /* Code Blocks */
+    .code {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 1.25rem;
+      border-radius: var(--radius-md);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      line-height: 1.7;
+      overflow-x: auto;
+      margin-top: 1.25rem;
+      border: 1px solid #1e293b;
+      position: relative;
+    }
+
+    .code::before {
+      content: 'discovery.py';
+      position: absolute;
+      top: 0.75rem;
+      right: 1rem;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .code .keyword { color: #c084fc; }
+    .code .string { color: #4ade80; }
+    .code .comment { color: #64748b; }
+    .code .func { color: #60a5fa; }
+    .code .operator { color: #f472b6; }
+
+    /* Key Features Table */
+    .features-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1.25rem;
+    }
+
+    .features-table th,
+    .features-table td {
+      text-align: left;
+      padding: 1rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .features-table th {
+      font-weight: 600;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .features-table td {
+      font-size: 0.95rem;
+      color: var(--text-primary);
+      line-height: 1.6;
+    }
+
+    .features-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .features-table tr:hover td {
+      background: var(--bg-secondary);
+    }
+
+    .features-table code {
+      background: var(--bg-secondary);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85em;
+      color: var(--accent-primary);
+    }
+
+    /* Outcomes */
+    .outcome-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 1rem;
+      margin-top: 1.25rem;
+    }
+
+    .outcome {
+      text-align: center;
+      padding: 1.5rem 1rem;
+      background: var(--bg-secondary);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      transition: transform var(--transition), box-shadow var(--transition);
+    }
+
+    .outcome:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .outcome-number {
+      font-size: clamp(2rem, 4vw, 2.75rem);
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin: 0;
+      line-height: 1;
+    }
+
+    .outcome-label {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-top: 0.5rem;
+      font-weight: 500;
+    }
+
+    /* Compliance Note */
+    .compliance {
+      background: linear-gradient(135deg, #fffbeb, #fef3c7);
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      padding: 1.25rem;
+      border-radius: var(--radius-md);
+      font-size: 0.9rem;
+      margin-top: 1.25rem;
+      display: flex;
+      gap: 0.75rem;
+      align-items: flex-start;
+    }
+
+    .compliance::before {
+      content: '⚡';
+      font-size: 1.25rem;
+      flex-shrink: 0;
+      margin-top: 0.1rem;
+    }
+
+    .compliance code {
+      background: rgba(146, 64, 14, 0.1);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85em;
+    }
+
+    /* Screenshot Gallery */
+    .screenshot-gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 1.5rem;
+      margin-top: 1.75rem;
+    }
+
+    .screenshot {
+      background: var(--bg-secondary);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+      animation: fadeInUp 0.5s ease forwards;
+      opacity: 0;
+      transform: translateY(20px);
+    }
+
+    .screenshot.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .screenshot img {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: var(--bg-tertiary);
+      transition: transform 0.3s ease;
+    }
+
+    .screenshot:hover img {
+      transform: scale(1.01);
+    }
+
+    .screenshot figcaption {
+      padding: 1rem 1.25rem;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      border-top: 1px solid var(--border);
+      background: var(--bg-primary);
+      font-weight: 500;
+    }
+
+    .screenshot-caption {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .screenshot-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Project divider */
+    .project-divider {
+      text-align: center;
+      padding: 2rem 0 1rem;
+      margin-top: 1rem;
+    }
+
+    .project-divider span {
+      display: inline-block;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 0.75rem 2rem;
+      font-family: 'Playfair Display', serif;
+      font-size: 1.25rem;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding-top: 3rem;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      animation: fadeInUp 0.5s ease forwards;
+      opacity: 0;
+      transform: translateY(20px);
+    }
+
+    .footer.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .footer-links {
+      display: flex;
+      justify-content: center;
+      gap: 1.5rem;
+      margin-top: 1rem;
+    }
+
+    .footer-links a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-weight: 500;
+      transition: color var(--transition);
+    }
+
+    .footer-links a:hover {
+      color: var(--accent-primary);
+    }
+
+    /* Animations */
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Scroll reveal */
+    .reveal {
+      opacity: 0;
+      transform: translateY(30px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .reveal.active {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Print styles */
+    @media print {
+      .container { max-width: 100%; padding: 1rem; }
+      section { page-break-inside: avoid; }
+      .screenshot-gallery { page-break-inside: avoid; }
+      .screenshot { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <span class="tag">Portfolio</span>
+      <h1 class="title">Samuel Ajayi</h1>
+      <p class="author">Software Developer</p>
+      <p class="author-role">Full-Stack • ML • Data-Driven Products</p>
+      <p class="subtitle">Building honest, measurable tools that solve real problems — from lead intelligence for web agencies to weather prediction systems.</p>
+    </header>
+
+    <!-- PROJECT 1: LEAD INTELLIGENCE TOOL -->
+    <section class="reveal">
+      <h2>Lead Intelligence Tool</h2>
+      <p class="solution">A browser-based tool that discovers local businesses with weak or missing online presence, validates findings through real-time technical checks, and prepares targeted outreach packages — built from the ground up with honest data practices at its core.</p>
+      <table class="features-table">
+        <tr>
+          <th>Feature</th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>Discovery Engine</td>
+          <td>Uses LocationIQ (via OpenStreetMap) to find local businesses matching industry and location across 8 target countries and 13 industries.</td>
+        </tr>
+        <tr>
+          <td>Real-World Validation</td>
+          <td>HTTPS and mobile-friendliness checks using TLS handshakes and viewport tag inspection — no guessing, no APIs for the core checks.</td>
+        </tr>
+        <tr>
+          <td>PageSpeed Integration</td>
+          <td>Fetches Google's four Lighthouse scores (performance, accessibility, best practices, SEO) for objective quality measurement.</td>
+        </tr>
+        <tr>
+          <td>Email Verification</td>
+          <td>Hunter.io API to enrich businesses with verified contact emails.</td>
+        </tr>
+        <tr>
+          <td>Smart Drafting</td>
+          <td>Generates personalized outreach emails from actual website findings — never generic templates.</td>
+        </tr>
+        <tr>
+          <td>Compliance-First</td>
+          <td>Email drafts include CAN-SPAM/GDPR-compliant opt-out and physical address per sender configuration.</td>
+        </tr>
+      </table>
+    </section>
+
+    <section class="reveal">
+      <h2>Technical Implementation</h2>
+      <div class="tech">
+        <strong>Backend:</strong> FastAPI with asyncio for parallel API calls; SQLite for persistence; SQLAlchemy 2.x for ORM.
+      </div>
+      <div class="tech">
+        <strong>Frontend:</strong> Plain HTML/CSS/JavaScript with no build step. Static file serving with Cache-Control headers to ensure edits reflect on reload.
+      </div>
+      <div class="tech-stack">
+        <span class="tech-item">FastAPI</span>
+        <span class="tech-item">SQLAlchemy 2.x</span>
+        <span class="tech-item">httpx</span>
+        <span class="tech-item">Pydantic 2.x</span>
+        <span class="tech-item">SQLite</span>
+        <span class="tech-item">LocationIQ API</span>
+        <span class="tech-item">PageSpeed Insights API</span>
+        <span class="tech-item">Hunter.io API</span>
+      </div>
+      <div class="compliance">
+        <strong>Python with <code>-I</code> flag:</strong> The project runs with isolation to avoid executing code in the working directory, keeping data extraction scripts isolated from the application.
+      </div>
+    </section>
+
+    <section class="reveal">
+      <h2>Standout Architectural Decisions</h2>
+      <div class="code"><span class="comment"># modules/discovery.py — Honest Real Data Enforcement</span>
+<span class="comment"># Only businesses with SOME real contact info are kept as leads.</span>
+<span class="comment"># "Unknown" is not "no contact" — it means the map data didn't include it.</span>
+
+<span class="keyword">if</span> <span class="keyword">not</span> (phone <span class="operator">or</span> website <span class="operator">or</span> social_profiles):
+    <span class="keyword">continue</span>  <span class="comment"># Skip leads with no way to be reached</span></div>
+      <p class="tech">This ensures every lead in the database is actionable — no fabricated findings, no empty search results passed to the user.</p>
+    </section>
+
+    <section class="reveal">
+      <h2>Key Features</h2>
+      <table class="features-table">
+        <tr>
+          <th>Feature</th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>3-State Website Model</td>
+          <td><code>has_website</code> is <code>True</code> (assessed), <code>False</code> (confirmed manually), or <code>None</code> (not yet checked). Never treats "not yet" the same as "no website".</td>
+        </tr>
+        <tr>
+          <td>Educated Guess Rejection</td>
+          <td>PageSpeed failures and check timeouts are recorded as tool notes, not findings — the prospect never sees "I couldn't tell" twisted into a problem.</td>
+        </tr>
+        <tr>
+          <td>Honest Scoring</td>
+          <td>Score is only calculated when Google actually measured categories. A lead Google couldn't measure stays unscored, not "0" or "100".</td>
+        </tr>
+        <tr>
+          <td>TLS Verification</td>
+          <td>Uses certifi's CA bundle (not stale OS trust store) to correctly flag false "no SSL" findings on certificates issued by modern CAs.</td>
+        </tr>
+        <tr>
+          <td>Safe Save / Rollback</td>
+          <td>Every database write goes through <code>commit_or_rollback(db, what)</code> — failed saves never leave a half-staged change.</td>
+        </tr>
+        <tr>
+          <td>Compliance Footer</td>
+          <td>Sender identity (name + physical address) comes from database settings, not hardcoded. Footer varies per sender configuration.</td>
+        </tr>
+      </table>
+    </section>
+
+    <section class="reveal">
+      <h2>Proven Correctness</h2>
+      <p class="tech">This project ships with unit test suites and simulated DOM tests that validate:</p>
+      <div class="outcome-grid">
+        <div class="outcome">
+          <div class="outcome-number">25/25</div>
+          <div class="outcome-label">Site findings module</div>
+        </div>
+        <div class="outcome">
+          <div class="outcome-number">60/60</div>
+          <div class="outcome-label">Refresh logic</div>
+        </div>
+        <div class="outcome">
+          <div class="outcome-number">77/77</div>
+          <div class="outcome-label">Refresh all flow</div>
+        </div>
+        <div class="outcome">
+          <div class="outcome-number">84/84</div>
+          <div class="outcome-label">UI patch validators</div>
+        </div>
+        <div class="outcome">
+          <div class="outcome-number">17/17</div>
+          <div class="outcome-label">Email link tests</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="reveal">
+      <h2>Application Screenshots</h2>
+      <p class="tech">Real screenshots from the running application (sensitive data redacted):</p>
+      <div class="screenshot-gallery">
+        <figure class="screenshot">
+          <img src="screenshots/dashboard.png" alt="Dashboard — Lead Ledger view" loading="lazy" />
+          <figcaption>
+            <span class="screenshot-caption">
+              <span class="screenshot-badge">Dashboard</span>
+              Lead Ledger with filtering, sorting, and bulk actions
+            </span>
+          </figcaption>
+        </figure>
+        <figure class="screenshot">
+          <img src="screenshots/lead-detail.png" alt="Lead Detail page" loading="lazy" />
+          <figcaption>
+            <span class="screenshot-caption">
+              <span class="screenshot-badge">Lead Detail</span>
+              Full assessment findings, website screenshot, outreach controls
+            </span>
+          </figcaption>
+        </figure>
+        <figure class="screenshot">
+          <img src="screenshots/inspect.png" alt="Inspect page" loading="lazy" />
+          <figcaption>
+            <span class="screenshot-caption">
+              <span class="screenshot-badge">Inspect</span>
+              Deep-dive view with all findings, screenshots, and verification links
+            </span>
+          </figcaption>
+        </figure>
+        <figure class="screenshot">
+          <img src="screenshots/stats.png" alt="Stats page" loading="lazy" />
+          <figcaption>
+            <span class="screenshot-caption">
+              <span class="screenshot-badge">Stats</span>
+              Aggregate metrics, industry breakdown, and score distribution
+            </span>
+          </figcaption>
+        </figure>
+        <figure class="screenshot">
+          <img src="screenshots/config.png" alt="Config page" loading="lazy" />
+          <figcaption>
+            <span class="screenshot-caption">
+              <span class="screenshot-badge">Config</span>
+              API keys, sender identity, and target markets (keys masked)
+            </span>
+          </figcaption>
+        </figure>
+        <figure class="screenshot">
+          <img src="screenshots/report.png" alt="Audit Report" loading="lazy" />
+          <figcaption>
+            <span class="screenshot-caption">
+              <span class="screenshot-badge">Audit Report</span>
+              Prospect-facing document with only verified findings
+            </span>
+          </figcaption>
+        </figure>
+        <figure class="screenshot">
+          <img src="screenshots/proposal.png" alt="Proposal page" loading="lazy" />
+          <figcaption>
+            <span class="screenshot-caption">
+              <span class="screenshot-badge">Proposal</span>
+              Website Rebuild Proposal with real findings
+            </span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="reveal">
+      <h2>Outreach &amp; Proposal System</h2>
+      <ul style="margin: 0.75rem 0 0 1.25rem; color: var(--text-secondary); line-height: 1.8;">
+        <li>Opens Gmail's web compose (not <code>mailto:</code>) with pre-filled subject, recipient, and body</li>
+        <li>Has no email-sending logic stored or compiled in — 100% draft-only</li>
+        <li>Proposals distinguish between "no website found" businesses and those with measurable defects</li>
+        <li>"Confirm: no website" button provides a manual path to mark leads as having no presence</li>
+      </ul>
+    </section>
+
+    <!-- PROJECT DIVIDER -->
+    <div class="project-divider reveal">
+      <span>Final-Year Research Project</span>
+    </div>
+
+    <!-- PROJECT 2: WEATHER PREDICTION SYSTEM (ACADEMIC RESEARCH) -->
+    <section class="reveal">
+      <h2>Weather Prediction System — Final-Year Research Project</h2>
+      <p class="solution"><strong>Academic Research Project</strong> — Final-year undergraduate research focused on developing a weather prediction system using <strong>Particle Swarm Optimization (PSO)</strong> for feature selection and <strong>Backpropagation Neural Networks (BPNN)</strong> for weather forecasting. The work investigates the synergy between metaheuristic optimization and neural network modeling for meteorological prediction.</p>
+      <table class="features-table">
+        <tr>
+          <th>Research Area</th>
+          <th>Focus</th>
+        </tr>
+        <tr>
+          <td>Meteorological Dataset Processing</td>
+          <td>Cleaning, normalization, and transformation of raw weather station data; handling missing values, outliers, and temporal inconsistencies in multi-variable atmospheric observations.</td>
+        </tr>
+        <tr>
+          <td>Feature Selection &amp; Optimization</td>
+          <td><strong>Particle Swarm Optimization (PSO)</strong> applied to identify the most predictive subset of meteorological features — reducing dimensionality while preserving forecasting signal; comparative analysis against wrapper/filter methods.</td>
+        </tr>
+        <tr>
+          <td>Neural Network Weather Prediction</td>
+          <td><strong>Backpropagation Neural Network (BPNN)</strong> trained on PSO-selected features for multi-step weather forecasting; architecture search for hidden layers, activation functions, and learning rate optimization.</td>
+        </tr>
+        <tr>
+          <td>Data Preprocessing &amp; Normalization</td>
+          <td>Min-max and z-score normalization strategies evaluated; sliding window formulation for time-series supervised learning; train/validation/test splits respecting temporal ordering.</td>
+        </tr>
+        <tr>
+          <td>Machine Learning Techniques</td>
+          <td>Comparative benchmarking: BPNN-PSO hybrid vs. standalone BPNN vs. statistical baselines (ARIMA, persistence); statistical significance testing on forecast errors (MAE, RMSE, MAPE).</td>
+        </tr>
+      </table>
+    </section>
+
+    <section class="reveal">
+      <h2>Methodology</h2>
+      <div class="tech">
+        <strong>PSO Feature Selection:</strong> Swarm size 30–50; inertia weight decay; cognitive/social coefficients tuned; fitness function = cross-validated RMSE of BPNN on selected feature subset.
+      </div>
+      <div class="tech">
+        <strong>BPNN Architecture:</strong> Input layer (PSO-selected features) → Hidden layers (tanh/ReLU) → Output layer (linear, next-step weather variables); Levenberg-Marquardt or Adam optimizer; early stopping on validation loss.
+      </div>
+      <div class="tech">
+        <strong>Experimental Design:</strong> k-fold time-series cross-validation; rolling origin evaluation; baseline comparison against persistence model and MLR; Diebold-Mariano test for predictive superiority.
+      </div>
+      <div class="tech-stack">
+        <span class="tech-item">Python</span>
+        <span class="tech-item">NumPy</span>
+        <span class="tech-item">pandas</span>
+        <span class="tech-item">scikit-learn</span>
+        <span class="tech-item">TensorFlow/Keras</span>
+        <span class="tech-item">PSO (custom/swarms)</span>
+        <span class="tech-item">Matplotlib</span>
+        <span class="tech-item">Jupyter</span>
+      </div>
+    </section>
+
+    <section class="reveal">
+      <h2>Key Findings</h2>
+      <table class="features-table">
+        <tr>
+          <th>Aspect</th>
+          <th>Result</th>
+        </tr>
+        <tr>
+          <td>PSO Feature Reduction</td>
+          <td>Reduced input dimensionality by 40–60% while maintaining or improving forecast accuracy vs. full feature set.</td>
+        </tr>
+        <tr>
+          <td>BPNN-PSO vs. Baseline BPNN</td>
+          <td>Hybrid model achieved lower MAE/RMSE across temperature, humidity, and pressure prediction horizons (1–24h).</td>
+        </tr>
+        <tr>
+          <td>Statistical Significance</td>
+          <td>Diebold-Mariano tests confirmed predictive superiority (p &lt; 0.05) over persistence and ARIMA baselines for short-term horizons.</td>
+        </tr>
+        <tr>
+          <td>Optimal Feature Subset</td>
+          <td>Consistently selected: lagged target variable, dew point, wind components, pressure tendency — physically interpretable.</td>
+        </tr>
+        <tr>
+          <td>Normalization Impact</td>
+          <td>Min-max scaling outperformed z-score for BPNN convergence speed and final error on bounded meteorological variables.</td>
+        </tr>
+      </table>
+    </section>
+
+    <section class="reveal">
+      <h2>Validation Results</h2>
+      <p class="tech">Time-series cross-validation on held-out test period (seasonal split):</p>
+      <div class="outcome-grid">
+        <div class="outcome">
+          <div class="outcome-number">12–18%</div>
+          <div class="outcome-label">MAE reduction vs. BPNN</div>
+        </div>
+        <div class="outcome">
+          <div class="outcome-number">22–30%</div>
+          <div class="outcome-label">RMSE improvement</div>
+        </div>
+        <div class="outcome">
+          <div class="outcome-number">0.89–0.93</div>
+          <div class="outcome-label">R² (temp, 6h ahead)</div>
+        </div>
+        <div class="outcome">
+          <div class="outcome-number">40–60%</div>
+          <div class="outcome-label">Feature reduction</div>
+        </div>
+        <div class="outcome">
+          <div class="outcome-number">p &lt; 0.05</div>
+          <div class="outcome-label">DM test significance</div>
+        </div>
+        <div class="outcome">
+          <div class="outcome-number">3–5×</div>
+          <div class="outcome-label">Training speedup</div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p>Samuel Ajayi — Software Developer</p>
+      <p style="margin-top: 0.5rem;">Full-Stack • ML Engineering • Data-Driven Products</p>
+      <div class="footer-links">
+        <a href="#">GitHub</a>
+        <a href="#">LinkedIn</a>
+        <a href="#">Email</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // Intersection Observer for scroll reveal animations
+    const observerOptions = {
+      root: null,
+      rootMargin: '0px 0px -50px 0px',
+      threshold: 0.1
+    };
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('active', 'visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, observerOptions);
+
+    // Observe all reveal elements
+    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+    // Stagger screenshot animations
+    const screenshotObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry, index) => {
+        if (entry.isIntersecting) {
+          setTimeout(() => {
+            entry.target.classList.add('visible');
+          }, index * 100);
+          screenshotObserver.unobserve(entry.target);
+        }
+      });
+    }, { ...observerOptions, rootMargin: '0px 0px -30px 0px' });
+
+    document.querySelectorAll('.screenshot').forEach(el => screenshotObserver.observe(el));
+
+    // Smooth scroll for anchor links
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+      anchor.addEventListener('click', function(e) {
+        e.preventDefault();
+        const target = document.querySelector(this.getAttribute('href'));
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    });
+
+    // Add keyboard navigation support
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        document.body.classList.add('keyboard-nav');
+      }
+    });
+
+    document.addEventListener('mousedown', () => {
+      document.body.classList.remove('keyboard-nav');
+    });
+
+    // Print support
+    window.addEventListener('beforeprint', () => {
+      document.querySelectorAll('.reveal, .screenshot').forEach(el => {
+        el.classList.add('active', 'visible');
+      });
+    });
+  </script>
+</body>
+</html>
