@@ -641,8 +641,8 @@
         <span class="tech-item">PageSpeed Insights API</span>
         <span class="tech-item">Hunter.io API</span>
       </div>
-      <div class="compliance">
-        <strong>Python with <code>-I</code> flag:</strong> The project runs with isolation to avoid executing code in the working directory, keeping data extraction scripts isolated from the application.
+           <div class="compliance">
+        <strong>No build step:</strong> the frontend is served directly by FastAPI — no bundler, no framework, no npm. Edits show on reload.
       </div>
     </section>
 
@@ -859,64 +859,8 @@
     </section>
 
     <section class="reveal">
-      <h2>Key Findings</h2>
-      <table class="features-table">
-        <tr>
-          <th>Aspect</th>
-          <th>Result</th>
-        </tr>
-        <tr>
-          <td>PSO Feature Reduction</td>
-          <td>Reduced input dimensionality by 40–60% while maintaining or improving forecast accuracy vs. full feature set.</td>
-        </tr>
-        <tr>
-          <td>BPNN-PSO vs. Baseline BPNN</td>
-          <td>Hybrid model achieved lower MAE/RMSE across temperature, humidity, and pressure prediction horizons (1–24h).</td>
-        </tr>
-        <tr>
-          <td>Statistical Significance</td>
-          <td>Diebold-Mariano tests confirmed predictive superiority (p &lt; 0.05) over persistence and ARIMA baselines for short-term horizons.</td>
-        </tr>
-        <tr>
-          <td>Optimal Feature Subset</td>
-          <td>Consistently selected: lagged target variable, dew point, wind components, pressure tendency — physically interpretable.</td>
-        </tr>
-        <tr>
-          <td>Normalization Impact</td>
-          <td>Min-max scaling outperformed z-score for BPNN convergence speed and final error on bounded meteorological variables.</td>
-        </tr>
-      </table>
-    </section>
-
-    <section class="reveal">
-      <h2>Validation Results</h2>
-      <p class="tech">Time-series cross-validation on held-out test period (seasonal split):</p>
-      <div class="outcome-grid">
-        <div class="outcome">
-          <div class="outcome-number">12–18%</div>
-          <div class="outcome-label">MAE reduction vs. BPNN</div>
-        </div>
-        <div class="outcome">
-          <div class="outcome-number">22–30%</div>
-          <div class="outcome-label">RMSE improvement</div>
-        </div>
-        <div class="outcome">
-          <div class="outcome-number">0.89–0.93</div>
-          <div class="outcome-label">R² (temp, 6h ahead)</div>
-        </div>
-        <div class="outcome">
-          <div class="outcome-number">40–60%</div>
-          <div class="outcome-label">Feature reduction</div>
-        </div>
-        <div class="outcome">
-          <div class="outcome-number">p &lt; 0.05</div>
-          <div class="outcome-label">DM test significance</div>
-        </div>
-        <div class="outcome">
-          <div class="outcome-number">3–5×</div>
-          <div class="outcome-label">Training speedup</div>
-        </div>
-      </div>
+      <h2>Evaluation Approach</h2>
+      <p class="tech">The hybrid PSO+BPNN model is benchmarked against a standalone BPNN and statistical baselines (persistence, ARIMA) on held-out test data, using MAE, RMSE and MAPE error metrics with significance testing on the forecast errors. Full results — the selected feature subset, error tables and significance tests — are documented in the final-year dissertation.</p>
     </section>
 
     <footer class="footer">
@@ -925,7 +869,6 @@
       <div class="footer-links">
         <a href="https://github.com/psalmiiee" target="_blank" rel="noopener">GitHub</a>
         <a href="https://linkedin.com/in/samuel-ajayi" target="_blank" rel="noopener">LinkedIn</a>
-        <a href="mailto:samuel.ajayi@example.com">Email</a>
       </div>
     </footer>
   </div>

@@ -16,6 +16,19 @@
       ],
       "cwd": "C:\\Users\\DELL\\Documents\\MY PROJECT\\lead-gen-tool\\lead-gen-tool\\backend",
       "port": 8000
+    },
+    {
+      "name": "portfolio-preview",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "cwd": "C:\\Users\\DELL\\Documents\\MY PROJECT\\lead-gen-tool\\lead-gen-tool\\.claude\\worktrees\\upbeat-lewin-dd434b\\frontend",
+      "port": 8765
     }
   ]
 }
