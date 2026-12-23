@@ -569,11 +569,28 @@
     }
 
     /* Print styles */
+/* Print/PDF: force one consistent light theme. Without this, Chrome mixes
+   colour schemes when exporting to PDF and light text lands on white
+   backgrounds (tech chips became invisible in the exported PDF). */
     @media print {
+      :root {
+        --bg-primary: #ffffff;
+        --bg-secondary: #f8fafc;
+        --bg-tertiary: #f1f5f9;
+        --text-primary: #0f172a;
+        --text-secondary: #334155;
+        --text-muted: #64748b;
+        --border: #e2e8f0;
+        --border-strong: #cbd5e1;
+      }
+      html { color-scheme: light; }
+      body { background: #ffffff; }
+      section, .footer { animation: none; opacity: 1; transform: none; }
       .container { max-width: 100%; padding: 1rem; }
       section { page-break-inside: avoid; }
       .screenshot-gallery { page-break-inside: avoid; }
       .screenshot { page-break-inside: avoid; }
+      .tech-item, .card, .outcome { break-inside: avoid; }
     }
   </style>
 </head>
