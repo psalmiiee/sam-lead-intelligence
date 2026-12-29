@@ -1,0 +1,60 @@
+{
+  "lead_id": 137,
+  "company_name": "Norfolk Hideaways",
+  "website_url": "https://www.norfolkhideaways.co.uk/",
+  "assessed_at": "2026-12-07T00:33:35.198175",
+  "findings": [
+    {
+      "id": "js_errors",
+      "label": "JavaScript errors in the browser",
+      "detail": "Scripts on the page throw errors while it loads, which can break buttons, menus and forms. (2 found)",
+      "severity": "high",
+      "category": "error",
+      "count": 2
+    },
+    {
+      "id": "slow_lcp",
+      "label": "Largest Contentful Paint poor",
+      "detail": "Largest Contentful Paint measured 45.4 s (Google rates 2.5s or less as good).",
+      "severity": "high",
+      "category": "performance",
+      "count": null
+    },
+    {
+      "id": "low_contrast",
+      "label": "Text with too little contrast",
+      "detail": "This text is hard to read against its background, especially on a phone in daylight. (42 found)",
+      "severity": "medium",
+      "category": "accessibility",
+      "count": 42
+    },
+    {
+      "id": "no_lang",
+      "label": "Page language not declared",
+      "detail": "Screen readers cannot tell which language to read the page in. (1 found)",
+      "severity": "medium",
+      "category": "accessibility",
+      "count": 1
+    },
+    {
+      "id": "unlabelled_links",
+      "label": "Links with no readable text",
+      "detail": "These links have no text a screen reader can announce, so they are unusable for blind visitors. (5 found)",
+      "severity": "medium",
+      "category": "accessibility",
+      "count": 5
+    },
+    {
+      "id": "uncrawlable_links",
+      "label": "Links Google cannot follow",
+      "detail": "These links are built so search engines cannot crawl them. (6 found)",
+      "severity": "low",
+      "category": "seo",
+      "count": 6
+    }
+  ],
+  "tool_notes": [],
+  "email_subject": "www.norfolkhideaways.co.uk is slow to load",
+  "email_body": "Hi Callum,\n\nWhen I opened www.norfolkhideaways.co.uk, largest contentful paint measured 45.4 s (google rates 2.5s or less as good). on a phone the page sits blank for longer than it should before the headline and text arrive, and people leave in that gap.\n\nHowever, scripts on the page throw errors while it loads, which can break buttons, menus and forms. (2 found).\n\nI build and fix websites for various businesses and business organizations.\nWant me to send you two or three specific fixes? Free, no obligation either way.\n\nBest,\nSam\n\n---\nSamuel Ajayi\nGeneral Hospital, Omu-Aran 251103, Kwara, Nigeria\nDon't want emails like this? Reply with \"stop\" and I won't contact you again.",
+  "recorded_at": "2026-12-07T00:33:36.655844"
+}

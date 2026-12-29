@@ -101,10 +101,13 @@ const Api = {
   getDeletedLeads: () => apiRequest(`/api/leads/deleted`),
 
   restoreLead: (id) => apiRequest(`/api/leads/${id}/restore`, { method: "POST" }),
+  restoreAllDeletedLeads: () => apiRequest(`/api/leads/restore-all`, { method: "POST" }),
 
   permanentlyDeleteLead: (id) => apiRequest(`/api/leads/${id}/permanent`, { method: "DELETE" }),
 
   getLeadActivity: (id) => apiRequest(`/api/leads/${id}/activity`),
+
+  getRepairManifest: (id, platform = "all") => apiRequest(`/api/leads/${id}/repair-manifest?platform=${platform}`),
 
   discoverLeads: (payload) =>
     apiRequest("/api/leads/discover", { method: "POST", body: JSON.stringify(payload) }),
@@ -121,6 +124,9 @@ const Api = {
   listBackups: () => apiRequest("/api/config/backups"),
 
   getStats: () => apiRequest("/api/stats"),
+
+  // Generic GET for any path (used for screenshot history)
+  get: (path) => apiRequest(path),
 };
 
 window.Api = Api;

@@ -128,6 +128,11 @@ class Lead(Base):
     # Checks that did NOT happen, and why. Never shown to a prospect as a
     # problem — this exists precisely so "couldn't check" stays visibly
     # different from "no problem found".
+
+    # Business responsiveness score (0-100) - how likely they are to engage
+    # with outreach. Higher = more likely to respond.
+    responsiveness_score = Column(Integer, nullable=True)
+    responsiveness_tier = Column(String, nullable=True)
     assessment_tool_notes = Column(JSON, nullable=True)  # list[str]
 
     assessed_at = Column(DateTime, nullable=True)

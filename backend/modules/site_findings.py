@@ -58,12 +58,20 @@ BINARY_FINDINGS = [
         "error",
     ),
     (
-        "not_https",
-        "is-on-https",
-        "Not served over HTTPS",
-        "Part or all of the page is served without encryption, so browsers can mark it 'Not secure'.",
+        "mixed_content",
+        "mixed-content",
+        "Mixed content on a secure page",
+        "Some page elements load over unencrypted HTTP, which can trigger browser security warnings.",
         "high",
         "error",
+    ),
+    (
+        "broken_links",
+        "link-check",
+        "Broken links on the page",
+        "Some internal links point to missing pages, which visitors or search engines cannot access.",
+        "medium",
+        "seo",
     ),
     (
         "no_title",
@@ -128,6 +136,30 @@ BINARY_FINDINGS = [
         "These links are built so search engines cannot crawl them.",
         "low",
         "seo",
+    ),
+    (
+        "oversized_images",
+        "image-size",
+        "Images larger than displayed",
+        "Images are served larger than needed, slowing page load and wasting bandwidth.",
+        "low",
+        "performance",
+    ),
+    (
+        "unused_images",
+        "unused-images",
+        "Images not used in CSS",
+        "CSS files contain images that are never loaded, adding unnecessary weight to the page.",
+        "low",
+        "performance",
+    ),
+    (
+        "non_modern_images",
+        "modern-image-formats",
+        "Images use outdated format",
+        "Images are in JPEG or PNG format instead of modern WebP or AVIF for better compression.",
+        "low",
+        "performance",
     ),
 ]
 
@@ -398,6 +430,24 @@ def extract_findings(audits, has_ssl=None, has_viewport=None, viewport_note=None
     return findings, tool_notes
 
 
+def merge_findings(main_findings, additional_findings):
+    """
+    Merge additional findings into the main findings list.
+
+    This allows for extending findings after the main extraction,
+    useful for adding derived insights from category scores.
+    """
+    all_findings = list(main_findings)
+    for finding in additional_findings:
+        # Check if we already have this finding
+        if not any(f.get("id") == finding.get("id") for f in all_findings):
+            all_findings.append(finding)
+
+    severity_rank = {"high": 0, "medium": 1, "low": 2}
+    all_findings.sort(key=lambda f: (severity_rank.get(f["severity"], 3), f["id"]))
+    return all_findings
+
+
 def findings_to_issue_strings(findings):
     """
     The human-readable list kept in Lead.assessment_issues.
@@ -440,3 +490,134 @@ def extract_category_scores(lighthouse):
         if 0 <= score <= 1:
             scores[name] = round(score * 100)
     return scores
+
+
+# ---------------------------------------------------------------------------
+# Additional findings from Lighthouse categories not in BINARY_FINDINGS
+# These are derived from Lighthouse data but need special handling
+# ---------------------------------------------------------------------------
+
+def extract_additional_findings(audits, category_scores):
+    """
+    Extract findings from category scores and other Lighthouse data.
+
+    Returns a list of findings based on:
+    - Category scores (accessibility, best-practices, SEO)
+    - Mixed content detection
+    - Image optimization opportunities
+
+    These are additional insights beyond the binary findings.
+    """
+    findings = []
+
+    if not isinstance(audits, dict):
+        return findings
+
+    # Mixed content check
+    mixed_content_audit = audits.get("mixed-content")
+    if isinstance(mixed_content_audit, dict) and _score_of(mixed_content_audit) == 0:
+        count = _item_count(mixed_content_audit)
+        details = []
+        if count:
+            details.append(f"{count} insecure resources detected")
+        # Get specific details if available
+        items = mixed_content_audit.get("details", {}).get("items", [])
+        if isinstance(items, list) and len(items) > 0:
+            # Show up to 3 specific URLs
+            for item in items[:3]:
+                if isinstance(item, dict):
+                    url = item.get("url", "")
+                    if url:
+                        details.append(str(url))
+
+        detail = "Mixed content detected on a secure page."
+        if details:
+            detail = f"{detail} ({', '.join(details)}"
+        findings.append({
+            "id": "mixed_content",
+            "label": "Mixed content on a secure page",
+            "detail": detail,
+            "severity": "high",
+            "category": "security",
+            "count": _item_count(mixed_content_audit),
+        })
+
+    # Image size issues
+    image_audit = audits.get("image-size")
+    if isinstance(image_audit, dict) and _score_of(image_audit) == 0:
+        count = _item_count(image_audit)
+        if count:
+            findings.append({
+                "id": "oversized_images",
+                "label": "Images larger than displayed",
+                "detail": f"Images are served at larger dimensions than needed ({count} found).",
+                "severity": "low",
+                "category": "performance",
+                "count": count,
+            })
+
+    # Unused images in CSS
+    unused_audit = audits.get("unused-images")
+    if isinstance(unused_audit, dict) and _score_of(unused_audit) == 0:
+        count = _item_count(unused_audit)
+        if count:
+            findings.append({
+                "id": "unused_images",
+                "label": "Unused images in CSS",
+                "detail": f"CSS contains images that are not used ({count} found).",
+                "severity": "low",
+                "category": "performance",
+                "count": count,
+            })
+
+    # Character encoding
+    charset_audit = audits.get("character-encoding")
+    if isinstance(charset_audit, dict) and _score_of(charset_audit) == 0:
+        findings.append({
+            "id": "missing_charset",
+            "label": "Character encoding not declared",
+            "detail": "Page character encoding is not declared, which can cause display problems.",
+            "severity": "low",
+            "category": "seo",
+            "count": None,
+        })
+
+    # Link check for broken internal links
+    link_check = audits.get("link-check")
+    if isinstance(link_check, dict) and _score_of(link_check) == 0:
+        count = _item_count(link_check)
+        if count:
+            findings.append({
+                "id": "broken_links",
+                "label": "Broken internal links",
+                "detail": f"Some internal links point to missing pages ({count} found).",
+                "severity": "medium",
+                "category": "seo",
+                "count": count,
+            })
+
+    # Best practices findings from category score
+    best_practices = category_scores.get("best-practices")
+    if best_practices is not None and best_practices < 80:
+        # Get specific issues from best-practices audit
+        bp_audit = audits.get("best-practices")
+        if isinstance(bp_audit, dict):
+            items = bp_audit.get("details", {}).get("items", [])
+            if isinstance(items, list) and len(items) > 0:
+                # Report the most critical best-practices issue
+                for item in items:
+                    if isinstance(item, dict):
+                        item_id = item.get("id", "")
+                        if item_id == "modern-image-formats":
+                            count = _item_count(bp_audit)
+                            findings.append({
+                                "id": "non_modern_images",
+                                "label": "Images use deprecated format",
+                                "detail": "Some images use formats that could be modernized to WebP or AVIF for better compression.",
+                                "severity": "medium",
+                                "category": "performance",
+                                "count": None,
+                            })
+                            break
+
+    return findings

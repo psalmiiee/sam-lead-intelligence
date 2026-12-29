@@ -150,15 +150,97 @@ const FIX_LIBRARY = {
       "Click Re-run Assessment in this tool to confirm.",
     ],
   },
+
+  site_offline: {
+    title: "The website does not load",
+    effort: "Varies — may require hosting provider access",
+    why:
+      "A website that returns error pages or does not respond at all is invisible to customers. They will go to a competitor who has a working site. This is a critical business risk that needs immediate attention.",
+    steps: [
+      "Open the exact URL saved on this lead in a browser to confirm what happens — does it show an error page, timeout, or not resolve at all?",
+      "If the domain does not resolve (DNS error): check with the owner if the domain registration has expired or if DNS was recently changed.",
+      "If the server responds with an error (404, 500, etc.): the hosting is active but something is wrong with the site files or configuration.",
+      "If nothing responds (connection refused or timeout): the hosting account may have expired, been suspended, or DNS is misconfigured.",
+      "Contact the hosting provider to check account status and any service interruptions.",
+      "If content was accidentally deleted, restore from backups. Many hosts provide 30-day automatic backups for WordPress and similar platforms.",
+      "Once the site is accessible, click Re-run Assessment in this tool to verify it loads.",
+    ],
+  },
+
+  mixed_content: {
+    title: "Mixed content on a secure page",
+    effort: "Usually quick — some file editing involved",
+    why:
+      "Mixed content occurs when a page loads over HTTPS but some elements are requested over insecure HTTP. Browsers will either block these elements or show a security warning, damaging the user experience and the business's reputation.",
+    steps: [
+      "Open the site in Chrome and press F12, then the Console tab. Look for Mixed Content warnings that list the specific URLs being loaded over HTTP.",
+      "Update all URLs in your HTML, CSS, and JavaScript files from http:// to https:// or to protocol-relative //.",
+      "Check your CSS files and any inline styles for background images or other assets loaded over HTTP.",
+      "If you find hard-coded domain names in your templates or configuration files, update them to use relative paths or HTTPS.",
+      "For WordPress: search your database for http:// URLs using a plugin like Better Search Replace before making changes.",
+      "Clear any site caches and reload with the console open until no Mixed Content warnings remain.",
+      "Click Re-run Assessment in this tool to confirm.",
+    ],
+  },
+
+  broken_links: {
+    title: "Broken internal links",
+    effort: "Moderate — requires careful checking of each link",
+    why:
+      "Broken links send visitors to 404 Not Found pages instead of what they were trying to reach. This damages credibility, frustrates users, and causes search engines to rank the site lower because of poor user experience.",
+    steps: [
+      "Run your site through a link checker like Dead Link Checker (deadlinkchecker.com) or use Chrome's developer tools to identify 404 errors.",
+      "For each broken link, determine if the target page was moved, deleted, or if the URL was typed incorrectly.",
+      "If the page was moved: set up a 301 redirect from the old URL to the new location.",
+      "If the page was deleted: either restore it or update links pointing to it with the correct destination.",
+      "If the link was incorrect: fix the URL in your navigation, menus, and any internal linking.",
+      "Test all links after making changes to ensure nothing else broke.",
+      "Click Re-run Assessment in this tool to verify the issues are resolved.",
+    ],
+  },
+
+  oversized_images: {
+    title: "Images larger than displayed",
+    effort: "Quick — mainly finding and resizing",
+    why:
+      "Serving images larger than they are actually displayed wastes bandwidth and slows down the page, especially on mobile connections. This increases load time and data usage for visitors.",
+    steps: [
+      "Run the site through PageSpeed Insights or GTmetrix to get specific image recommendations.",
+      "For each oversized image: resize it to match its maximum display size in your responsive design.",
+      "Use modern image formats like WebP or AVIF for better compression.",
+      "Implement responsive images with srcset and sizes attributes so browsers choose the right size.",
+      "Add lazy loading to images not visible on initial page load.",
+      "Verify after changes using this tool's assessment.",
+    ],
+  },
+
+  non_modern_images: {
+    title: "Images use outdated format",
+    effort: "Quick — format conversion",
+    why:
+      "Modern image formats like WebP and AVIF provide better quality at smaller file sizes compared to JPEG and PNG. This means faster page loads and better user experience, especially on mobile networks.",
+    steps: [
+      "Convert your existing JPEG and PNG images to WebP format, or AVIF if supported by your hosting.",
+      "Use tools like Squoosh.app (Google's free online tool) or ImageOptim for batch conversion.",
+      "Update your HTML to reference the new WebP versions using a picture element for fallback support.",
+      "Or use a WordPress plugin like Smush or ShortPixel that handles automatic WebP generation.",
+      "Test that images display correctly and run the assessment again.",
+    ],
+  },
 };
 
 const FIX_ORDER = [
   "page_error",
+  "site_offline",
   "js_errors",
   "no_ssl",
+  "mixed_content",
+  "broken_links",
   "not_https",
   "mobile",
   "performance",
+  "oversized_images",
+  "non_modern_images",
   "accessibility",
   "seo",
 ];
@@ -219,13 +301,18 @@ function getRecommendedFixes(lead) {
     for (const f of findings) {
       const id = f && f.id;
       if (id === "no_ssl") addTo("no_ssl", f.detail);
-      else if (id === "not_https") addTo("not_https", f.detail);
+      else if (id === "not_https" || id === "mixed_content") addTo("not_https", f.detail);
       else if (id === "no_viewport") addTo("mobile", f.detail);
       else if (id === "page_error") addTo("page_error", f.detail);
+      else if (id === "site_offline") addTo("site_offline", f.detail);
       else if (id === "js_errors") addTo("js_errors", f.detail);
       else if (id === "slow_lcp" || id === "layout_shift" || id === "blocking_time")
         addTo("performance", f.detail);
+      else if (id === "oversized_images") addTo("oversized_images", f.detail);
+      else if (id === "non_modern_images") addTo("non_modern_images", f.detail);
+      else if (id === "broken_links") addTo("broken_links", f.detail);
       else if (f.category === "accessibility") addTo("accessibility", f.detail);
+      else if (f.category === "security") addTo("not_https", f.detail);
       else if (f.category === "seo") addTo("seo", f.detail);
     }
   } else {

@@ -92,12 +92,28 @@ function rebuildReasons(lead) {
         "There is no valid security certificate, so Chrome and other browsers warn every visitor before they reach your pages.",
     });
   }
-  if (hasFinding("not_https")) {
+  if (hasFinding("not_https") || hasFinding("mixed_content")) {
     add("ssl", {
       key: "mixed_content",
       headline: "Parts of it are not encrypted",
       detail:
         "Some of the page loads over an unencrypted connection, which is enough for a browser to label the whole site Not secure.",
+    });
+  }
+  if (hasFinding("site_offline")) {
+    add("error", {
+      key: "site_offline",
+      headline: "The website does not load",
+      detail:
+        "The saved address returns an error or does not respond at all, so visitors cannot access the site.",
+    });
+  }
+  if (hasFinding("broken_links")) {
+    add("ux", {
+      key: "broken_links",
+      headline: "Some links are broken",
+      detail:
+        "Internal links on the site point to pages that no longer exist, which frustrates visitors and loses potential enquiries.",
     });
   }
   if (hasFinding("page_error")) {
@@ -129,6 +145,14 @@ function rebuildReasons(lead) {
       headline: "The main content takes too long to appear",
       detail:
         "On a phone the page sits blank for longer than it should before the headline and text arrive, and people leave in that gap.",
+    });
+  }
+  if (hasFinding("oversized_images") || hasFinding("non_modern_images")) {
+    add("images", {
+      key: "images",
+      headline: "Images need optimising",
+      detail:
+        "Some images are larger than needed or in outdated formats, slowing down the page load time for visitors.",
     });
   }
   return reasons;

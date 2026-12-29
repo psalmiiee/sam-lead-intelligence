@@ -201,6 +201,15 @@ def get_stats(db: Session = Depends(get_db)):
     # yet. The UI says so rather than letting an incomplete total look final.
     won_without_value = max(0, won_count - won_value_count)
 
+    # Score ranges + coverage period (assessed leads only).
+    ls = db.query(func.min(Lead.lead_score), func.max(Lead.lead_score)).filter(active, Lead.lead_score.isnot(None)).first()
+    lead_score_min, lead_score_max = (ls[0], ls[1]) if ls else (None, None)
+    ps = db.query(func.min(Lead.performance_score), func.max(Lead.performance_score)).filter(active, Lead.performance_score.isnot(None)).first()
+    performance_score_min, performance_score_max = (ps[0], ps[1]) if ps else (None, None)
+    cov = db.query(func.min(Lead.assessed_at), func.max(Lead.assessed_at)).filter(active, Lead.assessed_at.isnot(None)).first()
+    assessed_first = cov[0].isoformat() if cov and cov[0] else None
+    assessed_last = cov[1].isoformat() if cov and cov[1] else None
+
     return StatsOut(
         total_leads=total_leads,
         suppressed_count=suppressed_count,
@@ -230,4 +239,10 @@ def get_stats(db: Session = Depends(get_db)):
         win_rate=win_rate,
         won_value_by_currency=won_value_by_currency,
         won_without_value=won_without_value,
+        lead_score_min=lead_score_min,
+        lead_score_max=lead_score_max,
+        performance_score_min=performance_score_min,
+        performance_score_max=performance_score_max,
+        assessed_first=assessed_first,
+        assessed_last=assessed_last,
     )

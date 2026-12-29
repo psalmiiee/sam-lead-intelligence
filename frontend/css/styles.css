@@ -70,7 +70,7 @@
   --sidebar-width: 240px;
 }
 
-/* Light theme (white) — toggled via data-theme="light" on <html> */
+/* Light theme (white) ï¿½ toggled via data-theme="light" on <html> */
 [data-theme="light"] {
   --canvas-base: #f8fafc;
   --surface-1: #ffffff;
@@ -356,6 +356,64 @@ a:focus-visible {
 
 .btn-primary:hover {
   background: var(--accent-primary-hover);
+}
+.btn-primary.loading {
+  opacity: 0.85;
+  cursor: not-allowed;
+}
+
+.btn-primary.loading::after {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 8px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: currentColor;
+  animation: spin 0.8s linear infinite;
+  vertical-align: middle;
+  margin-top: 2px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.toast[data-type="success"] {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #34d399;
+}
+
+.toast[data-type="error"] {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+}
+
+body.table-scrolled .table-wrap::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: linear-gradient(to bottom, rgba(15, 19, 26, 0.8), transparent);
+  pointer-events: none;
+  z-index: 10;
+}
+
+body.table-scrolled .table-wrap::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: linear-gradient(to top, rgba(15, 19, 26, 0.8), transparent);
+  pointer-events: none;
+  z-index: 10;
 }
 
 .btn-secondary {

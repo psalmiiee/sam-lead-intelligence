@@ -679,10 +679,73 @@ function applyUrlParams() {
   if (issue) els.issueFilter.value = issue;
 }
 
+// Keyboard shortcuts
+function setupKeyboardShortcuts() {
+  document.addEventListener("keydown", (e) => {
+    // Don't trigger shortcuts when typing in inputs
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA") {
+      return;
+    }
+
+    // Ctrl/Cmd + K -> focus search
+    if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+      e.preventDefault();
+      els.leadSearchInput.focus();
+      els.leadSearchInput.select();
+    }
+
+    // Escape -> clear search, close panels
+    if (e.key === "Escape") {
+      if (!els.discoverPanel.classList.contains("hidden")) {
+        els.discoverPanel.classList.add("hidden");
+      } else if (!els.refreshPanel.classList.contains("hidden")) {
+        closeRefreshPanel();
+      } else if (els.leadSearchInput.value) {
+        els.leadSearchInput.value = "";
+        renderLedger();
+      }
+    }
+
+    // Ctrl/Cmd + Enter on search -> go to first result
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && document.activeElement === els.leadSearchInput) {
+      const visible = applySearch(allLeads);
+      if (visible.length > 0) {
+        window.location.href = `lead-detail.html?id=${visible[0].id}`;
+      }
+    }
+
+    // Arrow keys for row navigation (when table focused)
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && document.activeElement === els.leadSearchInput) {
+      const visible = applySearch(allLeads);
+      if (visible.length > 0) {
+        window.location.href = `lead-detail.html?id=${visible[0].id}`;
+      }
+    }
+  });
+}
+
+// Sticky table header scroll shadow
+function setupTableScrollShadow() {
+  const tableWrap = els.tableWrap;
+  if (!tableWrap) return;
+
+  let scrollTimeout;
+  tableWrap.addEventListener("scroll", () => {
+    if (scrollTimeout) return;
+    scrollTimeout = setTimeout(() => {
+      const atTop = tableWrap.scrollTop <= 1;
+      document.body.classList.toggle("table-scrolled", !atTop);
+      scrollTimeout = null;
+    }, 10);
+  }, { passive: true });
+}
+
 async function init() {
   await loadStatus();
   applyUrlParams();
   await loadLeads();
+  setupKeyboardShortcuts();
+  setupTableScrollShadow();
 
   els.toggleDiscoverBtn.addEventListener("click", () => {
     els.discoverPanel.classList.toggle("hidden");

@@ -1,0 +1,44 @@
+{
+  "lead_id": 145,
+  "company_name": "Crayford and Abbs Ltd",
+  "website_url": "https://www.crayfordandabbsltd.co.uk/",
+  "assessed_at": "2026-12-07T00:34:12.016102",
+  "findings": [
+    {
+      "id": "slow_lcp",
+      "label": "Largest Contentful Paint poor",
+      "detail": "Largest Contentful Paint measured 19.2 s (Google rates 2.5s or less as good).",
+      "severity": "high",
+      "category": "performance",
+      "count": null
+    },
+    {
+      "id": "low_contrast",
+      "label": "Text with too little contrast",
+      "detail": "This text is hard to read against its background, especially on a phone in daylight. (3 found)",
+      "severity": "medium",
+      "category": "accessibility",
+      "count": 3
+    },
+    {
+      "id": "unlabelled_links",
+      "label": "Links with no readable text",
+      "detail": "These links have no text a screen reader can announce, so they are unusable for blind visitors. (3 found)",
+      "severity": "medium",
+      "category": "accessibility",
+      "count": 3
+    },
+    {
+      "id": "vague_link_text",
+      "label": "Vague link text",
+      "detail": "Links named 'click here' or 'read more' tell visitors and Google nothing about where they lead. (3 found)",
+      "severity": "low",
+      "category": "seo",
+      "count": 3
+    }
+  ],
+  "tool_notes": [],
+  "email_subject": "www.crayfordandabbsltd.co.uk is slow to load",
+  "email_body": "Hi there,\n\nWhen I opened www.crayfordandabbsltd.co.uk, largest contentful paint measured 19.2 s (google rates 2.5s or less as good). on a phone the page sits blank for longer than it should before the headline and text arrive, and people leave in that gap.\n\nHowever, this text is hard to read against its background, especially on a phone in daylight. (3 found).\n\nI build and fix websites for various businesses and business organizations.\nWant me to send you two or three specific fixes? Free, no obligation either way.\n\nBest,\nSam\n\n---\nSamuel Ajayi\nGeneral Hospital, Omu-Aran 251103, Kwara, Nigeria\nDon't want emails like this? Reply with \"stop\" and I won't contact you again.",
+  "recorded_at": "2026-12-07T00:34:13.429369"
+}

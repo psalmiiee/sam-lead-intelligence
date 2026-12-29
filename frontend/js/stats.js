@@ -32,6 +32,7 @@ const els = {
   drafts: document.getElementById("statDrafts"),
 
   tierBars: document.getElementById("tierBars"),
+  rangeRows: document.getElementById("rangeRows"),
   statusRows: document.getElementById("statusRows"),
   geoRows: document.getElementById("geoRows"),
   industryRows: document.getElementById("industryRows"),
@@ -177,6 +178,13 @@ async function loadStats() {
     els.totalLeads.textContent = stats.total_leads;
     els.suppressed.textContent = stats.suppressed_count;
     els.drafts.textContent = stats.outreach_drafts_count;
+
+    renderCountRows(els.rangeRows, [
+      ["Lead Score (min–max)", `${stats.lead_score_min ?? "—"} – ${stats.lead_score_max ?? "—"}`],
+      ["Performance Score (min–max)", `${stats.performance_score_min ?? "—"} – ${stats.performance_score_max ?? "—"}`],
+      ["First Assessed", stats.assessed_first ? stats.assessed_first.slice(0, 10) : "—"],
+      ["Last Assessed", stats.assessed_last ? stats.assessed_last.slice(0, 10) : "—"],
+    ]);
 
     renderTierBars(stats.by_tier);
     renderStatusRows(stats.by_status);

@@ -1,0 +1,36 @@
+{
+  "lead_id": 171,
+  "company_name": "The College of Optometrists",
+  "website_url": "https://www.college-optometrists.org/about",
+  "assessed_at": "2026-12-07T00:35:55.007531",
+  "findings": [
+    {
+      "id": "slow_lcp",
+      "label": "Largest Contentful Paint poor",
+      "detail": "Largest Contentful Paint measured 11.4 s (Google rates 2.5s or less as good).",
+      "severity": "high",
+      "category": "performance",
+      "count": null
+    },
+    {
+      "id": "low_contrast",
+      "label": "Text with too little contrast",
+      "detail": "This text is hard to read against its background, especially on a phone in daylight. (1 found)",
+      "severity": "medium",
+      "category": "accessibility",
+      "count": 1
+    },
+    {
+      "id": "unlabelled_links",
+      "label": "Links with no readable text",
+      "detail": "These links have no text a screen reader can announce, so they are unusable for blind visitors. (4 found)",
+      "severity": "medium",
+      "category": "accessibility",
+      "count": 4
+    }
+  ],
+  "tool_notes": [],
+  "email_subject": "www.college-optometrists.org/about is slow to load",
+  "email_body": "Hi Olivier,\n\nWhen I opened www.college-optometrists.org/about, largest contentful paint measured 11.4 s (google rates 2.5s or less as good). on a phone the page sits blank for longer than it should before the headline and text arrive, and people leave in that gap.\n\nHowever, this text is hard to read against its background, especially on a phone in daylight. (1 found).\n\nI build and fix websites for various businesses and business organizations.\nWant me to send you two or three specific fixes? Free, no obligation either way.\n\nBest,\nSam\n\n---\nSamuel Ajayi\nGeneral Hospital, Omu-Aran 251103, Kwara, Nigeria\nDon't want emails like this? Reply with \"stop\" and I won't contact you again.",
+  "recorded_at": "2026-12-07T00:35:56.656091"
+}

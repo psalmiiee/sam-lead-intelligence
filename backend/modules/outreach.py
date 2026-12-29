@@ -1,6 +1,3 @@
-import re
-
-
 """
 Drafts a personalized outreach email from real assessment findings. Draft
 only — this module never sends anything. Every draft includes a compliance
@@ -10,6 +7,8 @@ hardcoded, so the footer is never accidentally shipped without real
 business details filled in.
 """
 
+
+import re
 
 class OutreachComplianceNotConfigured(Exception):
     pass
@@ -21,62 +20,42 @@ class OutreachComplianceNotConfigured(Exception):
 TOOL_NOTE_PREFIXES = ("PageSpeed Insights", "Website not yet checked")
 
 
-# The email must open with the same defect the Ledger's pitch list names, not
-# whichever issue happened to be stored first. Order matches that list: a site
-# browsers call unsafe, then a broken one, then one that is wrong on phones,
-# then one that is slow. Anything else keeps its stored order.
-# Rows assessed before the count was moved to the end of the sentence still
-# carry an "11 instances found. " prefix. Rewrite it on the way into an email,
-# so the opening line never starts with a number and the count is not lost.
-_LEGACY_COUNT_PREFIX = re.compile(r"^(\d+)\s+instances?\s+found\.\s*", re.I)
+def _issue_priority_rank(issue: str) -> int:
+    low = issue.lower()
+    if "without encryption" in low or "not secure" in low:
+        return 0
+    if "error response" in low:
+        return 1
+    if "shrunken desktop" in low or "pinch and zoom" in low:
+        return 2
+    if "largest contentful paint" in low or "cumulative layout shift" in low:
+        return 3
+    return 4
 
 
-def _naturalise(issue: str) -> str:
- match = _LEGACY_COUNT_PREFIX.match(issue)
- if not match:
-  return issue
- rest = _LEGACY_COUNT_PREFIX.sub("", issue).rstrip()
- if rest.endswith("."):
-  rest = rest[:-1]
- return f"{rest} ({match.group(1)} found)."
+def _priority_issue(issues: list[str]) -> str:
+    if not issues:
+        return ""
+    best_idx = 0
+    best_rank = _issue_priority_rank(issues[0])
+    for i, iss in enumerate(issues[1:], start=1):
+        r = _issue_priority_rank(iss)
+        if r < best_rank:
+            best_rank = r
+            best_idx = i
+    return issues[best_idx]
 
 
-_ISSUE_PRIORITY = (
- re.compile(r"without encryption|no valid ssl|certificate", re.I),
- re.compile(r"error response from the page", re.I),
- re.compile(r"shrunken desktop page|no mobile viewport", re.I),
- re.compile(r"largest contentful paint|layout shift|total blocking time", re.I),
-)
-
-
-# Wording that opens with a proper name — a metric or a protocol — keeps its
-# capital. "largest Contentful Paint" reads like a typo, not a measurement.
-_KEEP_CAPITAL = (
- "Largest Contentful Paint",
- "Cumulative Layout Shift",
- "Total Blocking Time",
- "SSL",
- "HTTPS",
- "Google",
-)
-
-
-def _priority_index(issue: str) -> int:
- for rank, pattern in enumerate(_ISSUE_PRIORITY):
-  if pattern.search(issue):
-   return rank
- return len(_ISSUE_PRIORITY)
-
-
-def _priority_issue(findings: list[str]) -> str:
- """The problem to open the email with: the most severe, earliest wins ties."""
- best = findings[0]
- best_rank = _priority_index(best)
- for issue in findings[1:]:
-  rank = _priority_index(issue)
-  if rank < best_rank:
-   best, best_rank = issue, rank
- return best
+def _rewrite_legacy_count(issue: str) -> str:
+    m = re.match(r"^(\d+)\s+instance(?:s)?\s+found\.\s*(.*)$", issue, re.IGNORECASE)
+    if not m:
+        return issue
+    count, rest = m.group(1), m.group(2).strip()
+    if not rest:
+        return issue
+    if "(" in rest:
+        return rest
+    return f"{rest} ({count} found)"
 
 
 def _primary_issue_sentence(has_website: bool, assessment_issues: list[str] | None, company_name: str) -> str:
@@ -92,15 +71,12 @@ def _primary_issue_sentence(has_website: bool, assessment_issues: list[str] | No
     # Only the first character is lowercased (not the whole string) so that
     # acronyms inside the finding — SSL, TTFB, LCP — don't get mangled into
     # "ssl"/"ttfb", which reads like a typo in a cold email.
-    findings = [
-   _naturalise(i) for i in assessment_issues if not i.startswith(TOOL_NOTE_PREFIXES)
-  ]
+    findings = [i for i in assessment_issues if not i.startswith(TOOL_NOTE_PREFIXES)]
     if not findings:
         return f"I took a look at {company_name}'s current website"
 
-    issue = _priority_issue(findings).rstrip(".")
-    if issue and not issue.startswith(_KEEP_CAPITAL):
-        issue = issue[0].lower() + issue[1:]
+    picked = _rewrite_legacy_count(_priority_issue(findings))
+    issue = picked.rstrip(".")
     return f"I noticed something while looking at {company_name} online: {issue}"
 
 
@@ -119,10 +95,6 @@ def draft_outreach_email(
         # let the email assert something nobody has checked.
         raise ValueError("Cannot draft outreach: this lead's website status hasn't been checked yet.")
 
-    # CAN-SPAM needs a real sender name, a real postal address, and a working
-    # opt-out. A reply-to-opt-out is a working opt-out, so an unsubscribe URL
-    # is no longer required — a business with no domain must still be able to
-    # send email that is both honest and compliant.
     if not (sender_name and sender_physical_address):
         raise OutreachComplianceNotConfigured(
             "Sender Name and Physical Mailing Address must both be set on the "
@@ -132,6 +104,10 @@ def draft_outreach_email(
 
     greeting = f"Hi {contact_first_name}," if contact_first_name else f"Hi there,"
     issue_sentence = _primary_issue_sentence(has_website, assessment_issues, company_name)
+    _findings = [i for i in (assessment_issues or []) if not i.startswith(TOOL_NOTE_PREFIXES)] if has_website else []
+    _primary = _priority_issue(_findings) if _findings else ""
+    _others = [i for i in _findings if i != _primary]
+    _extra = (" I also noticed " + "; ".join(o.rstrip(".") for o in _others) + ".") if _others else ""
 
     subject = (
         f"Quick note about {company_name}'s website"
@@ -149,7 +125,7 @@ def draft_outreach_email(
 
     body = f"""{greeting}
 
-{issue_sentence}.
+{issue_sentence}.{_extra}
 
 I'm {sender_name}, and I do {sender_service_description} for various businesses and business organizations. If it's useful, I'd be glad to send over a couple of specific suggestions — no obligation either way.
 

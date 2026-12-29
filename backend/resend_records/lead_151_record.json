@@ -1,0 +1,52 @@
+{
+  "lead_id": 151,
+  "company_name": "Fast Lane",
+  "website_url": "https://www.fastlaneautoshop.co.uk/",
+  "assessed_at": "2026-12-07T00:24:10.707481",
+  "findings": [
+    {
+      "id": "js_errors",
+      "label": "JavaScript errors in the browser",
+      "detail": "Scripts on the page throw errors while it loads, which can break buttons, menus and forms. (3 found)",
+      "severity": "high",
+      "category": "error",
+      "count": 3
+    },
+    {
+      "id": "no_viewport",
+      "label": "No mobile viewport tag",
+      "detail": "Phones show a shrunken desktop page, so text is tiny and visitors must pinch and zoom.",
+      "severity": "high",
+      "category": "mobile",
+      "count": null
+    },
+    {
+      "id": "slow_lcp",
+      "label": "Largest Contentful Paint poor",
+      "detail": "Largest Contentful Paint measured 14.6 s (Google rates 2.5s or less as good).",
+      "severity": "high",
+      "category": "performance",
+      "count": null
+    },
+    {
+      "id": "missing_alt",
+      "label": "Images missing alternative text",
+      "detail": "Screen-reader users hear nothing for these images, and they are invisible to search engines. (19 found)",
+      "severity": "medium",
+      "category": "accessibility",
+      "count": 19
+    },
+    {
+      "id": "uncrawlable_links",
+      "label": "Links Google cannot follow",
+      "detail": "These links are built so search engines cannot crawl them. (4 found)",
+      "severity": "low",
+      "category": "seo",
+      "count": 4
+    }
+  ],
+  "tool_notes": [],
+  "email_subject": "Quick note about Fast Lane's website",
+  "email_body": "Hi there,\n\nI hope this message finds you well, I was browsing through your website https://www.fastlaneautoshop.co.uk/ then I noticed Phones show a shrunken desktop page, so text is tiny and visitors must pinch and zoom (On phones, your site shows tiny text that visitors must zoom to read).\n\nHowever, Largest Contentful Paint measured 14.6 s (Google rates 2.5s or less as good).\n\nI am Samuel Ajayi, and I do web design and development for various businesses and business organizations. Kindly consider this mail useful, I would be glad to send over a couple of specific suggestions for FREE-- no obligation either way.\n\nThank you for taking your time to read this, I will be waiting to hear from you.\n\n---\nSamuel Ajayi,\nGeneral Hospital, Omu-Aran 251103, Kwara, Nigeria.\nDon't want emails like this? Reply with \"stop\" and I won't contact you again.\n",
+  "recorded_at": "2026-12-07T00:24:12.336448"
+}

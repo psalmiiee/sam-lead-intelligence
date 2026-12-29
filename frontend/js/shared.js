@@ -1,4 +1,4 @@
-function showToast(message) {
+function showToast(message, type = "info") {
   let toast = document.getElementById("toast");
   if (!toast) {
     toast = document.createElement("div");
@@ -7,9 +7,25 @@ function showToast(message) {
     document.body.appendChild(toast);
   }
   toast.textContent = message;
+  toast.dataset.type = type;
   toast.classList.add("visible");
   clearTimeout(showToast._timer);
-  showToast._timer = setTimeout(() => toast.classList.remove("visible"), 2600);
+  showToast._timer = setTimeout(() => toast.classList.remove("visible"), type === "error" ? 4000 : 2600);
+}
+
+function showLoading(btn, originalText) {
+  if (!btn) return;
+  btn.disabled = true;
+  btn.dataset.originalText = originalText || btn.textContent;
+  btn.textContent = "Loading…";
+  btn.classList.add("loading");
+}
+
+function hideLoading(btn) {
+  if (!btn) return;
+  btn.disabled = false;
+  btn.textContent = btn.dataset.originalText || "Done";
+  btn.classList.remove("loading");
 }
 
 function scoreTierClass(tier) {

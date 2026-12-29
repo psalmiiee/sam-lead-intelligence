@@ -1,0 +1,318 @@
+[
+  {
+    "lead_id": 45,
+    "company_name": "Amici",
+    "website_url": "https://amici-cafe.com/amici-at-the-falls/",
+    "assessed_at": "2026-12-07T00:32:15.265540",
+    "findings": [
+      {
+        "id": "slow_lcp",
+        "label": "Largest Contentful Paint poor",
+        "detail": "Largest Contentful Paint measured 8.5 s (Google rates 2.5s or less as good).",
+        "severity": "high",
+        "category": "performance",
+        "count": null
+      },
+      {
+        "id": "missing_alt",
+        "label": "Images missing alternative text",
+        "detail": "Screen-reader users hear nothing for these images, and they are invisible to search engines. (10 found)",
+        "severity": "medium",
+        "category": "accessibility",
+        "count": 10
+      },
+      {
+        "id": "unlabelled_links",
+        "label": "Links with no readable text",
+        "detail": "These links have no text a screen reader can announce, so they are unusable for blind visitors. (10 found)",
+        "severity": "medium",
+        "category": "accessibility",
+        "count": 10
+      },
+      {
+        "id": "uncrawlable_links",
+        "label": "Links Google cannot follow",
+        "detail": "These links are built so search engines cannot crawl them. (2 found)",
+        "severity": "low",
+        "category": "seo",
+        "count": 2
+      }
+    ],
+    "tool_notes": [],
+    "email_subject": "amici-cafe.com/amici-at-the-falls is slow to load",
+    "email_body": "Hi there,\n\nWhen I opened amici-cafe.com/amici-at-the-falls, largest contentful paint measured 8.5 s (google rates 2.5s or less as good). on a phone the page sits blank for longer than it should before the headline and text arrive, and people leave in that gap.\n\nHowever, screen-reader users hear nothing for these images, and they are invisible to search engines. (10 found).\n\nI build and fix websites for various businesses and business organizations.\nWant me to send you two or three specific fixes? Free, no obligation either way.\n\nBest,\nSam\n\n---\nSamuel Ajayi\nGeneral Hospital, Omu-Aran 251103, Kwara, Nigeria\nDon't want emails like this? Reply with \"stop\" and I won't contact you again.",
+    "recorded_at": "2026-12-07T00:32:19.062175"
+  },
+  {
+    "lead_id": 134,
+    "company_name": "Max Wiley & Co.",
+    "website_url": "http://www.maxwileysolicitors.co.uk/",
+    "assessed_at": "2026-12-07T00:32:44.953516",
+    "findings": [
+      {
+        "id": "no_ssl",
+        "label": "No valid SSL certificate",
+        "detail": "The certificate is expired, issued for a different name, or not trusted, so browsers warn visitors.",
+        "severity": "high",
+        "category": "error",
+        "count": null
+      },
+      {
+        "id": "no_viewport",
+        "label": "No mobile viewport tag",
+        "detail": "Phones show a shrunken desktop page, so text is tiny and visitors must pinch and zoom.",
+        "severity": "high",
+        "category": "mobile",
+        "count": null
+      },
+      {
+        "id": "low_contrast",
+        "label": "Text with too little contrast",
+        "detail": "This text is hard to read against its background, especially on a phone in daylight. (3 found)",
+        "severity": "medium",
+        "category": "accessibility",
+        "count": 3
+      },
+      {
+        "id": "missing_alt",
+        "label": "Images missing alternative text",
+        "detail": "Screen-reader users hear nothing for these images, and they are invisible to search engines. (4 found)",
+        "severity": "medium",
+        "category": "accessibility",
+        "count": 4
+      },
+      {
+        "id": "no_lang",
+        "label": "Page language not declared",
+        "detail": "Screen readers cannot tell which language to read the page in. (1 found)",
+        "severity": "medium",
+        "category": "accessibility",
+        "count": 1
+      },
+      {
+        "id": "no_meta_description",
+        "label": "No meta description",
+        "detail": "Google has no summary to show under the link in search results, so it invents one.",
+        "severity": "medium",
+        "category": "seo",
+        "count": null
+      },
+      {
+        "id": "slow_lcp",
+        "label": "Largest Contentful Paint needs improvement",
+        "detail": "Largest Contentful Paint measured 2.7 s (Google rates 2.5s or less as good).",
+        "severity": "medium",
+        "category": "performance",
+        "count": null
+      },
+      {
+        "id": "unlabelled_links",
+        "label": "Links with no readable text",
+        "detail": "These links have no text a screen reader can announce, so they are unusable for blind visitors. (1 found)",
+        "severity": "medium",
+        "category": "accessibility",
+        "count": 1
+      }
+    ],
+    "tool_notes": [],
+    "email_subject": "www.maxwileysolicitors.co.uk shows a 'Not secure' warning",
+    "email_body": "Hi there,\n\nWhen I opened www.maxwileysolicitors.co.uk, the certificate is expired, issued for a different name, or not trusted, so browsers warn visitors (your security certificate is expired or wrong, causing warning messages). for a business where visitors need to quickly see what you offer and trust you, the error on your website sounds like bad luck because the warning suggests the people behind the site are not careful, and that could raise doubts in the mind of someone who was looking for business.\n\nHowever, phones show a shrunken desktop page, so text is tiny and visitors must pinch and zoom (on phones, your site shows tiny text that visitors must zoom to read).\n\nI build and fix websites for various businesses and business organizations.\nWant me to send you two or three specific fixes? Free, no obligation either way.\n\nBest,\nSam\n\n---\nSamuel Ajayi\nGeneral Hospital, Omu-Aran 251103, Kwara, Nigeria\nDon't want emails like this? Reply with \"stop\" and I won't contact you again.",
+    "recorded_at": "2026-12-07T00:32:46.306908"
+  },
+  {
+    "lead_id": 137,
+    "company_name": "Norfolk Hideaways",
+    "website_url": "https://www.norfolkhideaways.co.uk/",
+    "assessed_at": "2026-12-07T00:33:35.198175",
+    "findings": [
+      {
+        "id": "js_errors",
+        "label": "JavaScript errors in the browser",
+        "detail": "Scripts on the page throw errors while it loads, which can break buttons, menus and forms. (2 found)",
+        "severity": "high",
+        "category": "error",
+        "count": 2
+      },
+      {
+        "id": "slow_lcp",
+        "label": "Largest Contentful Paint poor",
+        "detail": "Largest Contentful Paint measured 45.4 s (Google rates 2.5s or less as good).",
+        "severity": "high",
+        "category": "performance",
+        "count": null
+      },
+      {
+        "id": "low_contrast",
+        "label": "Text with too little contrast",
+        "detail": "This text is hard to read against its background, especially on a phone in daylight. (42 found)",
+        "severity": "medium",
+        "category": "accessibility",
+        "count": 42
+      },
+      {
+        "id": "no_lang",
+        "label": "Page language not declared",
+        "detail": "Screen readers cannot tell which language to read the page in. (1 found)",
+        "severity": "medium",
+        "category": "accessibility",
+        "count": 1
+      },
+      {
+        "id": "unlabelled_links",
+        "label": "Links with no readable text",
+        "detail": "These links have no text a screen reader can announce, so they are unusable for blind visitors. (5 found)",
+        "severity": "medium",
+        "category": "accessibility",
+        "count": 5
+      },
+      {
+        "id": "uncrawlable_links",
+        "label": "Links Google cannot follow",
+        "detail": "These links are built so search engines cannot crawl them. (6 found)",
+        "severity": "low",
+        "category": "seo",
+        "count": 6
+      }
+    ],
+    "tool_notes": [],
+    "email_subject": "www.norfolkhideaways.co.uk is slow to load",
+    "email_body": "Hi Callum,\n\nWhen I opened www.norfolkhideaways.co.uk, largest contentful paint measured 45.4 s (google rates 2.5s or less as good). on a phone the page sits blank for longer than it should before the headline and text arrive, and people leave in that gap.\n\nHowever, scripts on the page throw errors while it loads, which can break buttons, menus and forms. (2 found).\n\nI build and fix websites for various businesses and business organizations.\nWant me to send you two or three specific fixes? Free, no obligation either way.\n\nBest,\nSam\n\n---\nSamuel Ajayi\nGeneral Hospital, Omu-Aran 251103, Kwara, Nigeria\nDon't want emails like this? Reply with \"stop\" and I won't contact you again.",
+    "recorded_at": "2026-12-07T00:33:36.655844"
+  },
+  {
+    "lead_id": 145,
+    "company_name": "Crayford and Abbs Ltd",
+    "website_url": "https://www.crayfordandabbsltd.co.uk/",
+    "assessed_at": "2026-12-07T00:34:12.016102",
+    "findings": [
+      {
+        "id": "slow_lcp",
+        "label": "Largest Contentful Paint poor",
+        "detail": "Largest Contentful Paint measured 19.2 s (Google rates 2.5s or less as good).",
+        "severity": "high",
+        "category": "performance",
+        "count": null
+      },
+      {
+        "id": "low_contrast",
+        "label": "Text with too little contrast",
+        "detail": "This text is hard to read against its background, especially on a phone in daylight. (3 found)",
+        "severity": "medium",
+        "category": "accessibility",
+        "count": 3
+      },
+      {
+        "id": "unlabelled_links",
+        "label": "Links with no readable text",
+        "detail": "These links have no text a screen reader can announce, so they are unusable for blind visitors. (3 found)",
+        "severity": "medium",
+        "category": "accessibility",
+        "count": 3
+      },
+      {
+        "id": "vague_link_text",
+        "label": "Vague link text",
+        "detail": "Links named 'click here' or 'read more' tell visitors and Google nothing about where they lead. (3 found)",
+        "severity": "low",
+        "category": "seo",
+        "count": 3
+      }
+    ],
+    "tool_notes": [],
+    "email_subject": "www.crayfordandabbsltd.co.uk is slow to load",
+    "email_body": "Hi there,\n\nWhen I opened www.crayfordandabbsltd.co.uk, largest contentful paint measured 19.2 s (google rates 2.5s or less as good). on a phone the page sits blank for longer than it should before the headline and text arrive, and people leave in that gap.\n\nHowever, this text is hard to read against its background, especially on a phone in daylight. (3 found).\n\nI build and fix websites for various businesses and business organizations.\nWant me to send you two or three specific fixes? Free, no obligation either way.\n\nBest,\nSam\n\n---\nSamuel Ajayi\nGeneral Hospital, Omu-Aran 251103, Kwara, Nigeria\nDon't want emails like this? Reply with \"stop\" and I won't contact you again.",
+    "recorded_at": "2026-12-07T00:34:13.429369"
+  },
+  {
+    "lead_id": 151,
+    "error": "timed out"
+  },
+  {
+    "lead_id": 171,
+    "company_name": "The College of Optometrists",
+    "website_url": "https://www.college-optometrists.org/about",
+    "assessed_at": "2026-12-07T00:35:55.007531",
+    "findings": [
+      {
+        "id": "slow_lcp",
+        "label": "Largest Contentful Paint poor",
+        "detail": "Largest Contentful Paint measured 11.4 s (Google rates 2.5s or less as good).",
+        "severity": "high",
+        "category": "performance",
+        "count": null
+      },
+      {
+        "id": "low_contrast",
+        "label": "Text with too little contrast",
+        "detail": "This text is hard to read against its background, especially on a phone in daylight. (1 found)",
+        "severity": "medium",
+        "category": "accessibility",
+        "count": 1
+      },
+      {
+        "id": "unlabelled_links",
+        "label": "Links with no readable text",
+        "detail": "These links have no text a screen reader can announce, so they are unusable for blind visitors. (4 found)",
+        "severity": "medium",
+        "category": "accessibility",
+        "count": 4
+      }
+    ],
+    "tool_notes": [],
+    "email_subject": "www.college-optometrists.org/about is slow to load",
+    "email_body": "Hi Olivier,\n\nWhen I opened www.college-optometrists.org/about, largest contentful paint measured 11.4 s (google rates 2.5s or less as good). on a phone the page sits blank for longer than it should before the headline and text arrive, and people leave in that gap.\n\nHowever, this text is hard to read against its background, especially on a phone in daylight. (1 found).\n\nI build and fix websites for various businesses and business organizations.\nWant me to send you two or three specific fixes? Free, no obligation either way.\n\nBest,\nSam\n\n---\nSamuel Ajayi\nGeneral Hospital, Omu-Aran 251103, Kwara, Nigeria\nDon't want emails like this? Reply with \"stop\" and I won't contact you again.",
+    "recorded_at": "2026-12-07T00:35:56.656091"
+  },
+  {
+    "lead_id": 176,
+    "company_name": "Concordia Foundation",
+    "website_url": "https://www.concordiafoundation.com/",
+    "assessed_at": "2026-12-07T00:36:19.710240",
+    "findings": [
+      {
+        "id": "layout_shift",
+        "label": "Cumulative Layout Shift poor",
+        "detail": "Cumulative Layout Shift measured 0.758 (Google rates 0.1 or less as good).",
+        "severity": "high",
+        "category": "performance",
+        "count": null
+      },
+      {
+        "id": "no_viewport",
+        "label": "No mobile viewport tag",
+        "detail": "Phones show a shrunken desktop page, so text is tiny and visitors must pinch and zoom.",
+        "severity": "high",
+        "category": "mobile",
+        "count": null
+      },
+      {
+        "id": "slow_lcp",
+        "label": "Largest Contentful Paint poor",
+        "detail": "Largest Contentful Paint measured 14.4 s (Google rates 2.5s or less as good).",
+        "severity": "high",
+        "category": "performance",
+        "count": null
+      },
+      {
+        "id": "no_meta_description",
+        "label": "No meta description",
+        "detail": "Google has no summary to show under the link in search results, so it invents one.",
+        "severity": "medium",
+        "category": "seo",
+        "count": null
+      },
+      {
+        "id": "vague_link_text",
+        "label": "Vague link text",
+        "detail": "Links named 'click here' or 'read more' tell visitors and Google nothing about where they lead. (1 found)",
+        "severity": "low",
+        "category": "seo",
+        "count": 1
+      }
+    ],
+    "tool_notes": [],
+    "email_subject": "www.concordiafoundation.com is not built for phones",
+    "email_body": "Hi there,\n\nWhen I opened www.concordiafoundation.com, phones show a shrunken desktop page, so text is tiny and visitors must pinch and zoom (on phones, your site shows tiny text that visitors must zoom to read). on a mobile phone the site also shows a full desktop layout shrunk down, making the text too small to read without pinching the screen. Simply because the desktop layout is trying to fit itself on a phone screen which shouldn't be designed that way, the website should have both a desktop screen and the mobile phone screen layout.\n\nHowever, cumulative layout shift measured 0.758 (google rates 0.1 or less as good).\n\nI build and fix websites for various businesses and business organizations.\nWant me to send you two or three specific fixes? Free, no obligation either way.\n\nBest,\nSam\n\n---\nSamuel Ajayi\nGeneral Hospital, Omu-Aran 251103, Kwara, Nigeria\nDon't want emails like this? Reply with \"stop\" and I won't contact you again.",
+    "recorded_at": "2026-12-07T00:36:21.290836"
+  }
+]

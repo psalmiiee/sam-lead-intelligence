@@ -1,0 +1,44 @@
+{
+  "lead_id": 45,
+  "company_name": "Amici",
+  "website_url": "https://amici-cafe.com/amici-at-the-falls/",
+  "assessed_at": "2026-12-07T00:32:15.265540",
+  "findings": [
+    {
+      "id": "slow_lcp",
+      "label": "Largest Contentful Paint poor",
+      "detail": "Largest Contentful Paint measured 8.5 s (Google rates 2.5s or less as good).",
+      "severity": "high",
+      "category": "performance",
+      "count": null
+    },
+    {
+      "id": "missing_alt",
+      "label": "Images missing alternative text",
+      "detail": "Screen-reader users hear nothing for these images, and they are invisible to search engines. (10 found)",
+      "severity": "medium",
+      "category": "accessibility",
+      "count": 10
+    },
+    {
+      "id": "unlabelled_links",
+      "label": "Links with no readable text",
+      "detail": "These links have no text a screen reader can announce, so they are unusable for blind visitors. (10 found)",
+      "severity": "medium",
+      "category": "accessibility",
+      "count": 10
+    },
+    {
+      "id": "uncrawlable_links",
+      "label": "Links Google cannot follow",
+      "detail": "These links are built so search engines cannot crawl them. (2 found)",
+      "severity": "low",
+      "category": "seo",
+      "count": 2
+    }
+  ],
+  "tool_notes": [],
+  "email_subject": "amici-cafe.com/amici-at-the-falls is slow to load",
+  "email_body": "Hi there,\n\nWhen I opened amici-cafe.com/amici-at-the-falls, largest contentful paint measured 8.5 s (google rates 2.5s or less as good). on a phone the page sits blank for longer than it should before the headline and text arrive, and people leave in that gap.\n\nHowever, screen-reader users hear nothing for these images, and they are invisible to search engines. (10 found).\n\nI build and fix websites for various businesses and business organizations.\nWant me to send you two or three specific fixes? Free, no obligation either way.\n\nBest,\nSam\n\n---\nSamuel Ajayi\nGeneral Hospital, Omu-Aran 251103, Kwara, Nigeria\nDon't want emails like this? Reply with \"stop\" and I won't contact you again.",
+  "recorded_at": "2026-12-07T00:32:19.062175"
+}

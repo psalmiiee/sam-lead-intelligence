@@ -68,6 +68,9 @@ class LeadOut(BaseModel):
 
 
 class LeadUpdate(BaseModel):
+
+    responsiveness_score: int | None
+    responsiveness_tier: str | None
     status: str | None = None
     outreach_email_subject: str | None = None
     outreach_email_body: str | None = None
@@ -200,3 +203,12 @@ class StatsOut(BaseModel):
     # Won deals with no figure entered yet, so an incomplete total is
     # labeled as incomplete rather than looking finished.
     won_without_value: int
+
+    # Score ranges (min/max over assessed leads). None when no assessed leads.
+    lead_score_min: int | None = None
+    lead_score_max: int | None = None
+    performance_score_min: int | None = None
+    performance_score_max: int | None = None
+    # Coverage period: earliest and latest assessed_at among assessed leads.
+    assessed_first: str | None = None
+    assessed_last: str | None = None

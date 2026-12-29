@@ -43,7 +43,13 @@ const els = {
   activityRows: document.getElementById("activityRows"),
 
   fixesContent: document.getElementById("fixesContent"),
+  showFixesBtn: document.getElementById("showFixesBtn"),
+  hideFixesBtn: document.getElementById("hideFixesBtn"),
   copyFixesBtn: document.getElementById("copyFixesBtn"),
+  generateManifestBtn: document.getElementById("generateManifestBtn"),
+  hideManifestBtn: document.getElementById("hideManifestBtn"),
+  manifestContent: document.getElementById("manifestContent"),
+  backToFixesBtn: document.getElementById("backToFixesBtn"),
   emailAppBtn: document.getElementById("emailAppBtn"),
   activityEmptyState: document.getElementById("activityEmptyState"),
 
@@ -529,6 +535,285 @@ function renderFixes(lead) {
   const result = getRecommendedFixes(lead);
   els.fixesContent.innerHTML = fixesToHtml(result, escapeHtml);
   els.copyFixesBtn.classList.toggle("hidden", result.state !== "fixes");
+  els.generateManifestBtn.classList.toggle("hidden", result.state !== "fixes" || lead.has_website !== true);
+  // Buttons are controlled by toggleFixes/handleBackToFixes, not here
+}
+
+async function toggleFixes(show) {
+  if (show) {
+    renderFixes(currentLead);
+    els.fixesContent.classList.remove("hidden");
+    els.copyFixesBtn.classList.remove("hidden");
+    els.generateManifestBtn.classList.remove("hidden");
+    els.showFixesBtn.classList.add("hidden");
+    els.hideFixesBtn.classList.remove("hidden");
+  } else {
+    els.fixesContent.classList.add("hidden");
+    els.copyFixesBtn.classList.add("hidden");
+    els.generateManifestBtn.classList.add("hidden");
+    els.showFixesBtn.classList.remove("hidden");
+    els.hideFixesBtn.classList.add("hidden");
+  }
+}
+
+async function handleBackToFixes() {
+  els.manifestContent.classList.add("hidden");
+  const result = getRecommendedFixes(currentLead);
+  renderFixes(currentLead);
+  els.fixesContent.classList.remove("hidden");
+  els.copyFixesBtn.classList.toggle("hidden", result.state !== "fixes");
+  els.generateManifestBtn.classList.toggle("hidden", result.state !== "fixes" || currentLead.has_website !== true);
+  els.showFixesBtn.classList.add("hidden");
+  els.hideFixesBtn.classList.remove("hidden");
+  els.backToFixesBtn.classList.add("hidden");
+}
+
+async function handleHideManifest() {
+  els.manifestContent.classList.add("hidden");
+  const result = getRecommendedFixes(currentLead);
+  renderFixes(currentLead);
+  els.fixesContent.classList.remove("hidden");
+  els.copyFixesBtn.classList.toggle("hidden", result.state !== "fixes");
+  els.generateManifestBtn.classList.toggle("hidden", result.state !== "fixes" || currentLead.has_website !== true);
+  els.showFixesBtn.classList.add("hidden");
+  els.hideFixesBtn.classList.remove("hidden");
+  els.hideManifestBtn.classList.add("hidden");
+  els.backToFixesBtn.classList.add("hidden");
+}
+
+async function handleGenerateManifest() {
+  const platform = "all";
+  try {
+    els.generateManifestBtn.disabled = true;
+    els.generateManifestBtn.textContent = "Generating...";
+    const manifest = await Api.getRepairManifest(leadId, platform);
+    renderManifest(manifest);
+    els.fixesContent.classList.add("hidden");
+    els.manifestContent.classList.remove("hidden");
+    els.copyFixesBtn.classList.add("hidden");
+    els.generateManifestBtn.classList.add("hidden");
+    els.hideFixesBtn.classList.add("hidden");
+    els.hideManifestBtn.classList.remove("hidden");
+    els.backToFixesBtn.classList.remove("hidden");
+    showToast("Repair manifest generated. Click the platform tabs to view.");
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    els.generateManifestBtn.disabled = false;
+    els.generateManifestBtn.textContent = "Generate Repair Manifest";
+  }
+}
+
+function renderManifest(manifest) {
+  const { findings_summary, wordpress, static_site, cloudflare, nginx, apache } = manifest;
+
+  let html = `
+    <div class="manifest-header">
+      <h4 style="margin:0 0 0.5rem;">Repair Manifest for ${manifest.business_name}</h4>
+      <p style="color:var(--text-muted); font-size:0.75rem; margin:0 0 1rem;">
+        Domain: ${manifest.domain || "N/A"} | ${manifest.findings_count} issues | Generated: ${new Date(manifest.generated_at).toLocaleString()}
+      </p>
+      <div class="manifest-tabs" style="display:flex; gap:0.25rem; margin-bottom:0.5rem; border-bottom:1px solid var(--hairline);">
+        <button class="manifest-tab active" data-platform="wordpress">WordPress</button>
+        <button class="manifest-tab" data-platform="static_site">Static Site</button>
+        <button class="manifest-tab" data-platform="cloudflare">Cloudflare</button>
+        <button class="manifest-tab" data-platform="nginx">Nginx</button>
+        <button class="manifest-tab" data-platform="apache">Apache</button>
+      </div>
+      <div class="manifest-panels">
+  `;
+
+  html += `
+    <div class="manifest-panel active" data-platform="wordpress">
+      ${wordpress ? renderWordPressManifest(wordpress) : "<p style='color:var(--text-muted);'>No WordPress-specific actions.</p>"}
+    </div>
+  `;
+
+  html += `
+    <div class="manifest-panel" data-platform="static_site" style="display:none;">
+      ${static_site ? renderStaticSiteManifest(static_site) : "<p style='color:var(--text-muted);'>No static site actions.</p>"}
+    </div>
+  `;
+
+  html += `
+    <div class="manifest-panel" data-platform="cloudflare" style="display:none;">
+      ${cloudflare ? renderCloudflareManifest(cloudflare) : "<p style='color:var(--text-muted);'>No Cloudflare actions.</p>"}
+    </div>
+  `;
+
+  html += `
+    <div class="manifest-panel" data-platform="nginx" style="display:none;">
+      ${nginx ? renderNginxManifest(nginx) : "<p style='color:var(--text-muted);'>No Nginx config.</p>"}
+    </div>
+  `;
+
+  html += `
+    <div class="manifest-panel" data-platform="apache" style="display:none;">
+      ${apache ? renderApacheManifest(apache) : "<p style='color:var(--text-muted);'>No Apache config.</p>"}
+    </div>
+  `;
+
+  html += `
+      </div>
+    </div>
+  `;
+
+  // The Back to Fixes button lives inside manifestContent, so a plain
+  // innerHTML wipe would delete it. Replace only the content after it.
+  const backBtn = document.getElementById("backToFixesBtn");
+  const mount = document.createElement("div");
+  mount.innerHTML = html;
+  while (mount.firstChild) els.manifestContent.insertBefore(mount.firstChild, backBtn.nextSibling);
+
+  els.manifestContent.querySelectorAll(".manifest-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const platform = tab.dataset.platform;
+      els.manifestContent.querySelectorAll(".manifest-tab").forEach((t) => t.classList.remove("active"));
+      els.manifestContent.querySelectorAll(".manifest-panel").forEach((p) => p.style.display = "none");
+      tab.classList.add("active");
+      els.manifestContent.querySelector(`.manifest-panel[data-platform="${platform}"]`).style.display = "block";
+    });
+  });
+
+  els.manifestContent.querySelectorAll(".manifest-copy-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const text = btn.dataset.text;
+      navigator.clipboard.writeText(text).then(() => showToast("Copied to clipboard!"));
+    });
+  });
+}
+
+function renderWordPressManifest(wp) {
+  if (!wp || !wp.actions || wp.actions.length === 0) return "<p style='color:var(--text-muted);'>No WordPress actions.</p>";
+
+  let html = "";
+  if (wp.plugins_needed && wp.plugins_needed.length) {
+    html += `<div style="margin-bottom:1rem;"><strong>Recommended Plugins:</strong><ul style="margin:0.25rem 0 0.5rem 1.25rem;">`;
+    wp.plugins_needed.forEach((p) => { html += `<li>${p}</li>`; });
+    html += `</ul></div>`;
+  }
+
+  const byFinding = {};
+  wp.actions.forEach((a) => {
+    if (!byFinding[a.finding]) byFinding[a.finding] = [];
+    byFinding[a.finding].push(a);
+  });
+
+  for (const [finding, actions] of Object.entries(byFinding)) {
+    html += `<details open style="border:1px solid var(--hairline); border-radius:var(--radius-sm); margin-bottom:0.5rem; padding:0.5rem;">`;
+    html += `<summary style="cursor:pointer; font-weight:600;">${finding.replace(/_/g, ' ')} (${actions.length} steps)</summary>`;
+    actions.forEach((a) => {
+      html += `<div style="margin:0.5rem 0; padding-left:0.75rem; border-left:2px solid var(--accent-primary);">`;
+      html += `<div style="font-weight:600;">Step ${a.step}: ${a.description}</div>`;
+      if (a.file) html += `<div style="font-size:0.75rem; color:var(--text-muted);">File: ${a.file}</div>`;
+      if (a.command) {
+        const cmdText = a.command;
+        html += `<div style="font-family:monospace; font-size:0.75rem; background:var(--surface-3); padding:0.375rem; margin-top:0.25rem; border-radius:var(--radius-sm); position:relative;">${escapeHtml(cmdText)}`;
+        html += `<button class="manifest-copy-btn" data-text="${escapeHtml(cmdText)}" style="position:absolute; right:0.5rem; top:0.5rem; font-size:0.625rem; padding:0.125rem 0.375rem;">Copy</button>`;
+        html += `</div>`;
+      }
+      if (a.code_snippet) {
+        const codeText = a.code_snippet;
+        html += `<div style="font-family:monospace; font-size:0.75rem; background:var(--surface-3); padding:0.375rem; margin-top:0.25rem; border-radius:var(--radius-sm); position:relative;">${escapeHtml(codeText)}`;
+        html += `<button class="manifest-copy-btn" data-text="${escapeHtml(codeText)}" style="position:absolute; right:0.5rem; top:0.5rem; font-size:0.625rem; padding:0.125rem 0.375rem;">Copy</button>`;
+        html += `</div>`;
+      }
+      html += `</div>`;
+    });
+    html += `</details>`;
+  }
+  return html;
+}
+
+function renderStaticSiteManifest(site) {
+  if (!site || !site.actions || site.actions.length === 0) return "<p style='color:var(--text-muted);'>No static site actions.</p>";
+
+  let html = "";
+  const byFinding = {};
+  site.actions.forEach((a) => {
+    if (!byFinding[a.finding]) byFinding[a.finding] = [];
+    byFinding[a.finding].push(a);
+  });
+
+  for (const [finding, actions] of Object.entries(byFinding)) {
+    html += `<details open style="border:1px solid var(--hairline); border-radius:var(--radius-sm); margin-bottom:0.5rem; padding:0.5rem;">`;
+    html += `<summary style="cursor:pointer; font-weight:600;">${finding.replace(/_/g, ' ')} (${actions.length} steps)</summary>`;
+    actions.forEach((a) => {
+      html += `<div style="margin:0.5rem 0; padding-left:0.75rem; border-left:2px solid var(--accent-primary);">`;
+      html += `<div style="font-weight:600;">Step ${a.step}: ${a.description}</div>`;
+      if (a.file) html += `<div style="font-size:0.75rem; color:var(--text-muted);">File: ${a.file}</div>`;
+      if (a.command) {
+        const cmdText = a.command;
+        html += `<div style="font-family:monospace; font-size:0.75rem; background:var(--surface-3); padding:0.375rem; margin-top:0.25rem; border-radius:var(--radius-sm); position:relative;">${escapeHtml(cmdText)}`;
+        html += `<button class="manifest-copy-btn" data-text="${escapeHtml(cmdText)}" style="position:absolute; right:0.5rem; top:0.5rem; font-size:0.625rem; padding:0.125rem 0.375rem;">Copy</button>`;
+        html += `</div>`;
+      }
+      if (a.code_snippet) {
+        const codeText = a.code_snippet;
+        html += `<div style="font-family:monospace; font-size:0.75rem; background:var(--surface-3); padding:0.375rem; margin-top:0.25rem; border-radius:var(--radius-sm); position:relative;">${escapeHtml(codeText)}`;
+        html += `<button class="manifest-copy-btn" data-text="${escapeHtml(codeText)}" style="position:absolute; right:0.5rem; top:0.5rem; font-size:0.625rem; padding:0.125rem 0.375rem;">Copy</button>`;
+        html += `</div>`;
+      }
+      html += `</div>`;
+    });
+    html += `</details>`;
+  }
+  return html;
+}
+
+function renderCloudflareManifest(cf) {
+  if (!cf) return "<p style='color:var(--text-muted);'>No Cloudflare actions.</p>";
+
+  let html = "";
+  if (cf.dashboard_settings && cf.dashboard_settings.length) {
+    html += `<div style="margin-bottom:1rem;"><strong>Dashboard Settings:</strong><ul style="margin:0.25rem 0 0.5rem 1.25rem;">`;
+    cf.dashboard_settings.forEach((s) => {
+      html += `<li>${s.setting} <button class="manifest-copy-btn" data-text="${escapeHtml(s.setting)}" style="font-size:0.625rem; padding:0.125rem 0.375rem; margin-left:0.5rem;">Copy</button></li>`;
+    });
+    html += `</ul></div>`;
+  }
+  if (cf.page_rules && cf.page_rules.length) {
+    html += `<div><strong>Page Rules:</strong><ul style="margin:0.25rem 0 0.5rem 1.25rem;">`;
+    cf.page_rules.forEach((r) => {
+      html += `<li>${r.pattern} → ${r.actions.join(", ")}</li>`;
+    });
+    html += `</ul></div>`;
+  }
+  return html;
+}
+
+function renderNginxManifest(nginx) {
+  if (!nginx || !nginx.snippets || nginx.snippets.length === 0) return "<p style='color:var(--text-muted);'>No Nginx config.</p>";
+
+  let html = "";
+  nginx.snippets.forEach((s) => {
+    html += `<details open style="border:1px solid var(--hairline); border-radius:var(--radius-sm); margin-bottom:0.5rem; padding:0.5rem;">`;
+    html += `<summary style="cursor:pointer; font-weight:600;">${s.name}: ${s.description}</summary>`;
+    html += `<div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:0.25rem;">Location: ${s.location}</div>`;
+    const configText = s.config;
+    html += `<div style="font-family:monospace; font-size:0.75rem; background:var(--surface-3); padding:0.5rem; border-radius:var(--radius-sm); position:relative; white-space:pre-wrap; overflow:auto; max-height:300px;">${escapeHtml(configText)}`;
+    html += `<button class="manifest-copy-btn" data-text="${escapeHtml(configText)}" style="position:absolute; right:0.5rem; top:0.5rem; font-size:0.625rem; padding:0.125rem 0.375rem;">Copy</button>`;
+    html += `</div>`;
+    html += `</details>`;
+  });
+  return html;
+}
+
+function renderApacheManifest(apache) {
+  if (!apache || !apache.snippets || apache.snippets.length === 0) return "<p style='color:var(--text-muted);'>No Apache config.</p>";
+
+  let html = "";
+  apache.snippets.forEach((s) => {
+    html += `<details open style="border:1px solid var(--hairline); border-radius:var(--radius-sm); margin-bottom:0.5rem; padding:0.5rem;">`;
+    html += `<summary style="cursor:pointer; font-weight:600;">${s.name}: ${s.description}</summary>`;
+    html += `<div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:0.25rem;">Location: ${s.location}</div>`;
+    const configText = s.config;
+    html += `<div style="font-family:monospace; font-size:0.75rem; background:var(--surface-3); padding:0.5rem; border-radius:var(--radius-sm); position:relative; white-space:pre-wrap; overflow:auto; max-height:300px;">${escapeHtml(configText)}`;
+    html += `<button class="manifest-copy-btn" data-text="${escapeHtml(configText)}" style="position:absolute; right:0.5rem; top:0.5rem; font-size:0.625rem; padding:0.125rem 0.375rem;">Copy</button>`;
+    html += `</div>`;
+    html += `</details>`;
+  });
+  return html;
 }
 
 function handleCopyFixes() {
@@ -601,7 +886,12 @@ async function init() {
   els.copyDraftBtn.addEventListener("click", handleCopyDraft);
   els.markSentBtn.addEventListener("click", handleMarkSent);
   els.copyFixesBtn.addEventListener("click", handleCopyFixes);
+  els.generateManifestBtn.addEventListener("click", handleGenerateManifest);
+  els.hideManifestBtn.addEventListener("click", handleHideManifest);
   els.emailAppBtn.addEventListener("click", handleOpenEmailApp);
+  els.showFixesBtn.addEventListener("click", () => toggleFixes(true));
+  els.hideFixesBtn.addEventListener("click", () => toggleFixes(false));
+  els.backToFixesBtn.addEventListener("click", handleBackToFixes);
 }
 
 init();

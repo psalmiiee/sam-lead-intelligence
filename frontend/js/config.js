@@ -234,19 +234,20 @@ els.discardBtn.addEventListener("click", () => {
 
 els.clearSuppressionBtn.addEventListener("click", async () => {
   if (!confirm("Clear the entire suppression list? This cannot be undone.")) return;
+  showLoading(els.clearSuppressionBtn, "Clearing...");
   try {
     const res = await fetch("/api/config/suppression-list", { method: "DELETE" });
     const data = await res.json();
-    showToast(`Cleared ${data.cleared} suppression entr${data.cleared === 1 ? "y" : "ies"}.`);
+    showToast(`Cleared ${data.cleared} suppression entr${data.cleared === 1 ? "y" : "ies"}.`, "success");
   } catch (err) {
-    showToast("Could not clear suppression list.");
+    showToast("Could not clear suppression list.", "error");
+  } finally {
+    hideLoading(els.clearSuppressionBtn);
   }
 });
 
 els.backupDbBtn.addEventListener("click", async () => {
-  els.backupDbBtn.disabled = true;
-  const label = els.backupDbBtn.textContent;
-  els.backupDbBtn.textContent = "Backing up...";
+  showLoading(els.backupDbBtn, "Backing up...");
   try {
     const res = await Api.backupDatabase();
     const kb = Math.round(res.size_bytes / 1024);
@@ -255,13 +256,12 @@ els.backupDbBtn.addEventListener("click", async () => {
     els.backupNote.textContent = `Saved ${res.file} (${sizeText}) in ${res.folder}.${
       res.older_removed ? ` Removed ${res.older_removed} older backup${res.older_removed === 1 ? "" : "s"}.` : ""
     }`;
-    showToast("Database backed up.");
+    showToast("Database backed up.", "success");
   } catch (err) {
     els.backupNote.textContent = "Backup failed — the database was not changed.";
-    showToast(err.message);
+    showToast(err.message, "error");
   } finally {
-    els.backupDbBtn.disabled = false;
-    els.backupDbBtn.textContent = label;
+    hideLoading(els.backupDbBtn);
   }
 });
 

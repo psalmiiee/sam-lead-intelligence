@@ -114,8 +114,12 @@ draft = draft_outreach_email(
 check(draft["body"].startswith("Hi Sam,"), "the greeting still leads the email")
 check("Largest Contentful Paint" in draft["body"], "the pitched defect is named in the body")
 check(
-    "throw errors" not in draft["body"],
-    "the lower-priority stored issue does not open the email",
+    "Largest Contentful Paint measured" in draft["body"],
+    "LCP (speed) opens the email - speed outranks accessibility/contrast",
+)
+check(
+    "throw errors" in draft["body"],
+    "the second issue (JS errors) is also included in the body",
 )
 check("PageSpeed Insights" not in draft["body"], "no tool note in the body")
 check(SENDER["sender_physical_address"] in draft["body"], "the compliance footer is still there")

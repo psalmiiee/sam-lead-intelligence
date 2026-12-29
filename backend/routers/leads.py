@@ -6,12 +6,12 @@ from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import case, func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from db.config_service import get_app_settings
 from db.database import commit_or_rollback, get_db
 from db.models import DecisionMaker, DealOutcome, Lead, LeadActivity, LeadStatus, SuppressionEntry
-from modules import discovery, enrichment, outreach, own_site, scoring, site_assessment, website_lookup
+from modules import discovery, enrichment, outreach, own_site, scoring, site_assessment, website_lookup, repair_manifest
 from modules.discovery import DiscoveryNotConfigured, DiscoveryRequestFailed
 from modules.enrichment import EnrichmentFailed, EnrichmentNotConfigured
 from modules.outreach import OutreachComplianceNotConfigured
@@ -110,6 +110,7 @@ ISSUE_FILTERS = {
     "no_website": lambda: Lead.has_website.is_(False),
     "no_ssl": lambda: Lead.has_ssl.is_(False),
     "low_performance": lambda: (Lead.performance_score.isnot(None)) & (Lead.performance_score < 50),
+    "no_email": lambda: ~Lead.decision_makers.any(DecisionMaker.email.isnot(None)),
 }
 
 # The pitch list: a defect the owner can see, that a developer can fix without
@@ -231,8 +232,12 @@ def apply_issue_filter(query, issue, db, *, allow_followup=True):
         # site is not this business's problem, so that address cannot be
         # pitched even though the measurement itself is real. NULL stays in:
         # "cannot tell" is not "not theirs".
+        # Also exclude leads already contacted/responded/passed — "Worth Pitching"
+        # means NEW leads only.
         return query.filter(
-            Lead.id.in_(ids), Lead.website_is_own.isnot(False)
+            Lead.id.in_(ids),
+            Lead.website_is_own.isnot(False),
+            Lead.status == "New"
         )
 
     condition = ISSUE_FILTERS.get(issue)
@@ -280,6 +285,18 @@ def list_leads(
         raise HTTPException(status_code=400, detail=f"Unknown sort option: {sort!r}")
 
     return query.order_by(*order_fn()).all()
+
+
+@router.post("/restore-all")
+def restore_all_deleted_leads(db: Session = Depends(get_db)):
+    now = datetime.utcnow()
+    leads = db.query(Lead).filter(Lead.deleted_at.isnot(None)).all()
+    count = 0
+    for lead in leads:
+        lead.deleted_at = None
+        count += 1
+    commit_or_rollback(db, "restore all deleted leads")
+    return {"restored": count}
 
 
 @router.get("/deleted", response_model=list[LeadOut])
@@ -348,14 +365,80 @@ def get_lead_screenshot(lead_id: int, db: Session = Depends(get_db)):
     embedding ~tens of KB of base64 per lead in every list response would
     bloat the Leads panel for no reason.
     """
-    lead = db.query(Lead).get(lead_id)
-    if not lead or not lead.has_screenshot or not lead.website_screenshot:
+    # Load only the screenshot column to avoid full lead load
+    row = db.query(Lead.has_screenshot, Lead.website_screenshot).filter(Lead.id == lead_id).first()
+    if not row or not row.has_screenshot or not row.website_screenshot:
         raise HTTPException(status_code=404, detail="No screenshot for this lead")
     try:
-        raw, media_type = decode_data_uri(lead.website_screenshot)
+        raw, media_type = decode_data_uri(row.website_screenshot)
     except ValueError as exc:
         raise HTTPException(status_code=500, detail=f"Stored screenshot is unreadable: {exc}") from exc
     return Response(content=raw, media_type=media_type)
+
+
+from sqlalchemy import text
+
+@router.get("/{lead_id}/screenshot-history")
+def get_lead_screenshot_history(lead_id: int, db: Session = Depends(get_db)):
+    """
+    Returns the screenshot timeline for a lead — all archived screenshots
+    from previous reassessments, plus the current one.
+    """
+    lead = db.query(Lead).get(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+
+    # Get history from screenshot_history table
+    rows = db.execute(
+        text("""
+        SELECT website_screenshot, assessed_at, performance_score, has_ssl, has_viewport, mobile_friendly, created_at
+        FROM screenshot_history
+        WHERE lead_id = :lead_id
+        ORDER BY assessed_at DESC
+        """),
+        {"lead_id": lead_id}
+    ).fetchall()
+
+    history = []
+    for row in rows:
+        screenshot, assessed_at, perf, ssl, viewport, mobile, created_at = row
+        if screenshot:
+            try:
+                raw, media_type = decode_data_uri(screenshot)
+                history.append({
+                    "screenshot": screenshot,
+                    "assessed_at": assessed_at,
+                    "created_at": created_at,
+                    "performance_score": perf,
+                    "has_ssl": ssl,
+                    "has_viewport": viewport,
+                    "mobile_friendly": mobile,
+                    "media_type": media_type,
+                })
+            except ValueError:
+                pass  # skip corrupt entries
+
+    # Also include current screenshot if different from latest history
+    if lead.has_screenshot and lead.website_screenshot:
+        current_screenshot = lead.website_screenshot
+        # Check if this is already in history (latest entry)
+        if not history or history[0]["screenshot"] != current_screenshot:
+            try:
+                raw, media_type = decode_data_uri(current_screenshot)
+                history.insert(0, {
+                    "screenshot": current_screenshot,
+                    "assessed_at": lead.assessed_at,
+                    "created_at": lead.assessed_at,
+                    "performance_score": lead.performance_score,
+                    "has_ssl": lead.has_ssl,
+                    "has_viewport": lead.has_viewport,
+                    "mobile_friendly": lead.mobile_friendly,
+                    "media_type": media_type,
+                })
+            except ValueError:
+                pass
+
+    return history
 
 
 @router.get("/{lead_id}/activity", response_model=list[ActivityOut])
@@ -379,10 +462,53 @@ def get_lead_activity(lead_id: int, db: Session = Depends(get_db)):
 
 @router.get("/{lead_id}", response_model=LeadOut)
 def get_lead(lead_id: int, db: Session = Depends(get_db)):
-    lead = db.query(Lead).get(lead_id)
+    lead = db.query(Lead).options(joinedload(Lead.decision_makers)).filter(Lead.id == lead_id).first()
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found")
     return lead
+
+
+@router.get("/{lead_id}/repair-manifest")
+def get_repair_manifest(lead_id: int, platform: str = "all", db: Session = Depends(get_db)):
+    """
+    Generate a repair manifest for a lead's detected website issues.
+
+    Returns platform-specific actionable steps to fix each finding.
+    Platform options: all, wordpress, static_site, cloudflare, nginx, apache
+    """
+    lead = db.query(Lead).get(lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+
+    if lead.has_website is None or lead.has_website is False:
+        raise HTTPException(
+            status_code=400,
+            detail="Repair manifest only available for leads with a confirmed website (has_website=True)."
+        )
+
+    if not lead.assessment_findings:
+        raise HTTPException(
+            status_code=400,
+            detail="No assessed findings to generate a repair manifest. Run Re-run Assessment first."
+        )
+
+    # Convert lead to dict for repair_manifest module
+    lead_dict = {
+        "id": lead.id,
+        "company_name": lead.company_name,
+        "website_url": lead.website_url,
+        "assessment_findings": lead.assessment_findings,
+    }
+
+    valid_platforms = {"all", "wordpress", "static_site", "cloudflare", "nginx", "apache"}
+    if platform not in valid_platforms:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid platform. Use one of: {', '.join(sorted(valid_platforms))}."
+        )
+
+    manifest = repair_manifest.build_repair_manifest(lead_dict, platform=platform)
+    return manifest
 
 
 @router.patch("/{lead_id}", response_model=LeadOut)
@@ -601,6 +727,7 @@ def draft_outreach(lead_id: int, db: Session = Depends(get_db)):
             sender_name=app_settings.sender_name,
             sender_physical_address=app_settings.sender_physical_address,
             unsubscribe_base_url=app_settings.unsubscribe_base_url,
+            website_url=lead.website_url,
         )
     except OutreachComplianceNotConfigured as exc:
         raise HTTPException(status_code=412, detail=str(exc)) from exc
@@ -684,6 +811,26 @@ async def _store_assessment(
  lead.assessment_findings = assessment.get("assessment_findings")
  lead.assessment_tool_notes = assessment.get("assessment_tool_notes")
  lead.assessed_at = datetime.utcnow()
+ # Archive the old screenshot before overwriting (for timeline feature)
+ old_screenshot = lead.website_screenshot
+ if old_screenshot:
+     db.execute(
+         text("""
+         INSERT INTO screenshot_history
+         (lead_id, website_screenshot, assessed_at, performance_score, has_ssl, has_viewport, mobile_friendly)
+         VALUES (:lead_id, :screenshot, :assessed_at, :perf, :ssl, :viewport, :mobile)
+         """),
+         {
+             "lead_id": lead.id,
+             "screenshot": old_screenshot,
+             "assessed_at": lead.assessed_at or datetime.utcnow().isoformat(),
+             "perf": lead.performance_score,
+             "ssl": lead.has_ssl,
+             "viewport": lead.has_viewport,
+             "mobile": lead.mobile_friendly,
+         },
+     )
+
  # Overwritten together with every other assessment field, so the stored
  # screenshot always belongs to the latest assessment (and is cleared if
  # this run produced none, rather than leaving a stale image behind).
@@ -1168,35 +1315,120 @@ async def discover_leads(payload: DiscoverRequest, db: Session = Depends(get_db)
                 status=LeadStatus.NEW,
             )
         else:
-            lead = Lead(
-                company_name=item["company_name"],
-                industry=item.get("industry"),
-                country=item["country"],
-                city=item.get("city"),
-                address=item.get("address"),
-                phone=item.get("phone"),
-                website_url=None,
-                social_profiles=item.get("social_profiles") or {},
-                google_place_id=item.get("google_place_id"),
-                has_website=None,
-                performance_score=None,
-                mobile_friendly=None,
-                has_ssl=None,
-                # Points at the Verify row and the Confirm button, not at the old
-                # trick of running the assessment with a blank field — the lead
-                # page now refuses a blank Re-run Assessment on purpose.
-                assessment_issues=[
-                    "Website not yet checked — this data source doesn't report websites for every "
-                    "business. Use the search links in the Verify row to find the real URL, paste "
-                    "it into the Website field and click \"Re-run Assessment\". If you've looked "
-                    "properly and there really isn't one, click \"Confirm: no website\"."
-                ],
-                assessed_at=None,
-                lead_score=None,
-                lead_score_tier=None,
-                score_factors=None,
-                status=LeadStatus.NEW,
-            )
+            # LocationIQ doesn't report websites for all discovered businesses.
+            # Instead of waiting for manual verification, proactively search
+            # for a website using Brave Search (if configured).
+            discovered_website = None
+            website_search_attempted = False
+            if app_settings.brave_search_api_key:
+                try:
+                    discovered_website = await website_lookup.find_website(
+                        item["company_name"],
+                        item.get("city"),
+                        item.get("country"),
+                        app_settings.brave_search_api_key,
+                    )
+                    website_search_attempted = True
+                    await asyncio.sleep(app_settings.request_delay_seconds)
+                except website_lookup.SearchNotConfigured:
+                    pass
+                except website_lookup.SearchFailed as exc:
+                    # Log the search failure but don't block - try assessment anyway
+                    pass
+
+            if discovered_website:
+                # Found a potential website - assess it
+                assessment = await site_assessment.assess_website(
+                    discovered_website,
+                    pagespeed_api_key=app_settings.pagespeed_api_key,
+                    request_delay=app_settings.request_delay_seconds,
+                )
+                score, tier, factors, coverage = scoring.score_lead(
+                    has_website=assessment["has_website"],
+                    category_scores={
+                        "performance": assessment.get("performance_score"),
+                        "accessibility": assessment.get("accessibility_score"),
+                        "best-practices": assessment.get("best_practices_score"),
+                        "seo": assessment.get("seo_score"),
+                    },
+                )
+                lead = Lead(
+                    company_name=item["company_name"],
+                    industry=item.get("industry"),
+                    country=item["country"],
+                    city=item.get("city"),
+                    address=item.get("address"),
+                    phone=item.get("phone"),
+                    website_url=discovered_website,
+                    social_profiles=item.get("social_profiles") or {},
+                    google_place_id=item.get("google_place_id"),
+                    has_website=assessment["has_website"],
+                    performance_score=assessment.get("performance_score"),
+                    accessibility_score=assessment.get("accessibility_score"),
+                    best_practices_score=assessment.get("best_practices_score"),
+                    seo_score=assessment.get("seo_score"),
+                    score_coverage=coverage,
+                    mobile_friendly=assessment.get("mobile_friendly"),
+                    has_viewport=assessment.get("has_viewport"),
+                    has_ssl=assessment.get("has_ssl"),
+                    assessment_issues=assessment.get("assessment_issues"),
+                    assessment_findings=assessment.get("assessment_findings"),
+                    assessment_tool_notes=assessment.get("assessment_tool_notes"),
+                    assessed_at=datetime.utcnow(),
+                    website_screenshot=assessment.get("website_screenshot"),
+                    has_screenshot=bool(assessment.get("website_screenshot")),
+                    lead_score=score,
+                    lead_score_tier=tier,
+                    score_factors=factors,
+                    status=LeadStatus.NEW,
+                )
+                # Calculate responsiveness score
+                lead.responsiveness_score = business_responsiveness.score_business_responsiveness(
+                    phone=item.get("phone"),
+                    website_url=discovered_website,
+                    social_profiles=item.get("social_profiles") or {},
+                    has_website=assessment["has_website"],
+                    assessment_issues=assessment.get("assessment_issues"),
+                    industry=item.get("industry"),
+                )
+                lead.responsiveness_tier = business_responsiveness.get_responsiveness_tier(lead.responsiveness_score)
+            else:
+                # Could not find a website - create lead without one
+                # These are your HIGHEST PRIORITY targets: businesses that need a website
+                lead = Lead(
+                    company_name=item["company_name"],
+                    industry=item.get("industry"),
+                    country=item["country"],
+                    city=item.get("city"),
+                    address=item.get("address"),
+                    phone=item.get("phone"),
+                    website_url=None,
+                    social_profiles=item.get("social_profiles") or {},
+                    google_place_id=item.get("google_place_id"),
+                    has_website=None,
+                    performance_score=None,
+                    mobile_friendly=None,
+                    has_ssl=None,
+                    assessment_issues=[
+                        "Website not yet checked — attempting to discover via search.",
+                        "Use the Verify row to find the real URL, or click 'Confirm: no website' if none exists."
+                    ],
+                    assessed_at=None,
+                    lead_score=None,
+                    lead_score_tier=None,
+                    score_factors=None,
+                    status=LeadStatus.NEW,
+                )
+                # Calculate responsiveness score for leads without websites
+                lead.responsiveness_score = business_responsiveness.score_business_responsiveness(
+                    phone=item.get("phone"),
+                    website_url=None,
+                    social_profiles=item.get("social_profiles") or {},
+                    has_website=None,  # Not checked yet
+                    assessment_issues=["Website not yet checked - attempting to discover via search."],
+                    industry=item.get("industry"),
+                )
+                lead.responsiveness_tier = business_responsiveness.get_responsiveness_tier(lead.responsiveness_score)
 
         dm = DecisionMaker(linkedin_search_url=enrichment.linkedin_search_url(item["company_name"]))
         lead.decision_makers.append(dm)

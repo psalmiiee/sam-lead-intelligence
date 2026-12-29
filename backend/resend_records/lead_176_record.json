@@ -1,0 +1,52 @@
+{
+  "lead_id": 176,
+  "company_name": "Concordia Foundation",
+  "website_url": "https://www.concordiafoundation.com/",
+  "assessed_at": "2026-12-07T00:36:19.710240",
+  "findings": [
+    {
+      "id": "layout_shift",
+      "label": "Cumulative Layout Shift poor",
+      "detail": "Cumulative Layout Shift measured 0.758 (Google rates 0.1 or less as good).",
+      "severity": "high",
+      "category": "performance",
+      "count": null
+    },
+    {
+      "id": "no_viewport",
+      "label": "No mobile viewport tag",
+      "detail": "Phones show a shrunken desktop page, so text is tiny and visitors must pinch and zoom.",
+      "severity": "high",
+      "category": "mobile",
+      "count": null
+    },
+    {
+      "id": "slow_lcp",
+      "label": "Largest Contentful Paint poor",
+      "detail": "Largest Contentful Paint measured 14.4 s (Google rates 2.5s or less as good).",
+      "severity": "high",
+      "category": "performance",
+      "count": null
+    },
+    {
+      "id": "no_meta_description",
+      "label": "No meta description",
+      "detail": "Google has no summary to show under the link in search results, so it invents one.",
+      "severity": "medium",
+      "category": "seo",
+      "count": null
+    },
+    {
+      "id": "vague_link_text",
+      "label": "Vague link text",
+      "detail": "Links named 'click here' or 'read more' tell visitors and Google nothing about where they lead. (1 found)",
+      "severity": "low",
+      "category": "seo",
+      "count": 1
+    }
+  ],
+  "tool_notes": [],
+  "email_subject": "www.concordiafoundation.com is not built for phones",
+  "email_body": "Hi there,\n\nWhen I opened www.concordiafoundation.com, phones show a shrunken desktop page, so text is tiny and visitors must pinch and zoom (on phones, your site shows tiny text that visitors must zoom to read). on a mobile phone the site also shows a full desktop layout shrunk down, making the text too small to read without pinching the screen. Simply because the desktop layout is trying to fit itself on a phone screen which shouldn't be designed that way, the website should have both a desktop screen and the mobile phone screen layout.\n\nHowever, cumulative layout shift measured 0.758 (google rates 0.1 or less as good).\n\nI build and fix websites for various businesses and business organizations.\nWant me to send you two or three specific fixes? Free, no obligation either way.\n\nBest,\nSam\n\n---\nSamuel Ajayi\nGeneral Hospital, Omu-Aran 251103, Kwara, Nigeria\nDon't want emails like this? Reply with \"stop\" and I won't contact you again.",
+  "recorded_at": "2026-12-07T00:36:21.290836"
+}

@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lead Intelligence Tool — Project Portfolio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f8fafc;
+      --text-primary: #0f172a;
+      --text-secondary: #64748b;
+      --accent-primary: #2563eb;
+      --accent-secondary: #0ea5e9;
+      --border: #e2e8f0;
+      --success: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem;
+    }
+
+    /* Header */
+    .header {
+      margin-bottom: 3rem;
+    }
+
+    .tag {
+      display: inline-block;
+      background: var(--accent-secondary);
+      color: white;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+    }
+
+    .title {
+      font-size: 2.5rem;
+      font-weight: 700;
+      margin: 0.5rem 0 1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      font-size: 1.125rem;
+      color: var(--text-secondary);
+      max-width: 600px;
+    }
+
+    /* Sections */
+    section {
+      background: var(--bg-primary);
+      border-radius: 8px;
+      padding: 2rem;
+      margin-bottom: 2rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    section h2 {
+      font-size: 1.25rem;
+      margin: 0 0 1rem 0;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    section h2::before {
+      content: '';
+      display: block;
+      width: 4px;
+      height: 20px;
+      background: var(--accent-primary);
+      border-radius: 2px;
+    }
+
+    .problem,
+    .solution,
+    .tech {
+      margin-top: 0.75rem;
+    }
+
+    .problem-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+    }
+
+    .card {
+      background: var(--bg-secondary);
+      padding: 1rem;
+      border-radius: 6px;
+      border-left: 3px solid var(--accent-primary);
+    }
+
+    .card-title {
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      font-size: 0.9rem;
+    }
+
+    .card-text {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    /* Tech Stack */
+    .tech-stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+
+    .tech-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--bg-secondary);
+      padding: 0.5rem 0.75rem;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+    }
+
+    /* Code Blocks */
+    .code {
+      background: #1e293b;
+      color: #e2e8f0;
+      padding: 1rem;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      overflow-x: auto;
+      margin-top: 1rem;
+    }
+
+    .code .keyword { color: #c084fc; }
+    .code .string { color: #4ade80; }
+    .code .comment { color: #64748b; }
+    .code .func { color: #60a5fa; }
+
+    /* Key Features Table */
+    .features-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+    }
+
+    .features-table th,
+    .features-table td {
+      text-align: left;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .features-table th {
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .features-table td {
+      font-size: 0.9rem;
+    }
+
+    .features-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Outcomes */
+    .outcome-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    .outcome {
+      text-align: center;
+      padding: 1rem;
+      background: var(--bg-secondary);
+      border-radius: 6px;
+    }
+
+    .outcome-number {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent-primary);
+      margin: 0;
+    }
+
+    .outcome-label {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-top: 0.5rem;
+    }
+
+    /* Compliance Note */
+    .compliance {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      padding: 1rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      margin-top: 1rem;
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding-top: 2rem;
+      border-top: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+    }
+
+    /* Screenshot Gallery */
+    .screenshot-gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1.5rem;
+      margin-top: 1.5rem;
+    }
+
+    .screenshot {
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .screenshot img {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: #f1f5f9;
+    }
+
+    .screenshot figcaption {
+      padding: 0.75rem 1rem;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      border-top: 1px solid var(--border);
+      background: var(--bg-primary);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <span class="tag">FULL-STACK WEB APPLICATION</span>
+      <h1 class="title">Lead Intelligence Tool</h1>
+      <p class="subtitle">A web application that discovers local businesses with weak or missing online presence, validates findings in real-time, and prepares targeted outreach packages — all built from the ground up.</p>
+    </header>
+
+    <section>
+      <h2>The Problem</h2>
+      <p class="problem">Small businesses often lack a professional website or have outdated online listings, making them difficult to find and contact. Manually researching prospects is time-consuming and error-prone.</p>
+      <div class="problem-list">
+        <div class="card">
+          <div class="card-title">Manual Discovery</div>
+          <p class="card-text">Scouring Google Maps or business directories one by one — slow and inconsistent.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Unverified Claims</div>
+          <p class="card-text">Making assumptions about a company's online presence without proof.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Fragmented Outreach</div>
+          <p class="card-text">Emails sent without personalization or basing messaging on real findings.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>The Solution</h2>
+      <p class="solution">A browser-based tool that:</p>
+      <table class="features-table">
+        <tr>
+          <th>Feature</th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>Discovery Engine</td>
+          <td>Uses LocationIQ (via OpenStreetMap) to find local businesses matching industry and location.</td>
+        </tr>
+        <tr>
+          <td>Real-World Validation</td>
+          <td>HTTPS and mobile-friendliness checks using TLS handshakes and viewport tag inspection — no guessing, no APIs for the core checks.</td>
+        </tr>
+        <tr>
+          <td>PageSpeed Integration</td>
+          <td>Fetches Google's four Lighthouse scores (performance, accessibility, best practices, SEO) for objective quality measurement.</td>
+        </tr>
+        <tr>
+          <td>Email Verification</td>
+          <td>Hunter.io API to enrich businesses with verified contact emails.</td>
+        </tr>
+        <tr>
+          <td>Smart Drafting</td>
+          <td>Generates personalized outreach emails from actual website findings — never generic.</td>
+        </tr>
+        <tr>
+          <td>Compliance-First</td>
+          <td>Email drafts include CAN-SPAM/GDPR-compliant opt-out and physical address per sender configuration.</td>
+        </tr>
+      </table>
+    </section>
+
+    <section>
+      <h2>Technical Implementation</h2>
+      <div class="tech">
+        <strong>Backend:</strong> FastAPI with asyncio for parallel API calls; SQLite for persistence; SQLAlchemy 2.x for ORM.
+      </div>
+      <div class="tech">
+        <strong>Frontend:</strong> Plain HTML/CSS/JavaScript with no build step. Static file serving with Cache-Control Headers to ensure edits reflect on reload.
+      </div>
+      <div class="tech-stack">
+        <div class="tech-item">FastAPI</div>
+        <div class="tech-item">SQLAlchemy 2.x</div>
+        <div class="tech-item">httpx</div>
+        <div class="tech-item">Pydantic 2.x</div>
+        <div class="tech-item">SQLite</div>
+        <div class="tech-item">LocationIQ API</div>
+        <div class="tech-item">PageSpeed Insights API</div>
+        <div class="tech-item">Hunter.io API</div>
+      </div>
+
+      <div class="compliance">
+        <strong>Python with i18n flag:</strong> The project runs with <code>-I</code> flag to avoid executing code in the working directory, keeping data extraction scripts isolated from the application.
+      </div>
+    </section>
+
+    <section>
+      <h2>Standout Architectural Decisions</h2>
+      <div class="code">
+        # modules/discovery.py — Honest Real Data Enforcement
+        # Only businesses with SOME real contact info are kept as leads.
+        # "Unknown" is not "no contact" — it means the map data didn't include it.
+
+        if not (phone or website or social_profiles):
+            continue  # Skip leads with no way to be reached
+      </div>
+      <p style="margin-top: 1rem;" class="tech">
+        This ensures every lead in the database is actionable — no fabricated findings, no empty search results passed to the user.
+      </p>
+    </section>
+
+    <section>
+      <h2>Key Features</h2>
+      <table class="features-table">
+        <tr>
+          <th>Feature</th>
+          <th>Description</th>
+        </tr>
+        <tr>
+          <td>3-State Website Model</td>
+          <td><code>has_website</code> is True (assessed), False (confirmed manually), or None (not yet checked). Never treats "not yet" the same as "no website".</td>
+        </tr>
+        <tr>
+          <td>Educated Guess Rejection</td>
+          <td>PageSpeed failures and check timeouts are recorded as tool notes, not findings — the prospect never sees "I couldn't tell" twisted into a problem.</td>
+        </tr>
+        <tr>
+          <td>Honest Scoring</td>
+          <td>Score is only calculated when Google actually measured categories. A lead Google couldn't measure stays unscored, not "0" or "100".</td>
+        </tr>
+        <tr>
+          <td>TLS Verification</td>
+          <td>Uses certifi's CA bundle (not stale OS trust store) to correctly flag false "no SSL" findings on certificates issued by modern CAs.</td>
+        </tr>
+        <tr>
+          <td>Safe Save / Rollback</td>
+          <td>Every database write goes through <code>commit_or_rollback(db, what)</code> — failed saves never leave a half-staged change.</td>
+        </tr>
+        <tr>
+          <td>Compliance Footer</td>
+          <td>Sender identity (name + physical address) comes from database settings, not hardcoded. Footer varies per sender contruction.</td>
+        </tr>
+      </table>
+    </section>
+
+    <section>
+      <h2>Proven Correctness</h2>
+      <p class="tech">This project ships with unit test suites and simulated DOM tests that validate:</p>
+      <div class="outcome-grid">
+        <div class="outcome">
+          <div class="outcome-number">25/25</div>
+          <div class="outcome-label">Site findings module</div>
+        </div>
+        <div class="outcome">
+          <div class="outcome-number">60/60</div>
+          <div class="outcome-label">Refresh logic</div>
+        </div>
+        <div class="outcome">
+          <div class="outcome-number">77/77</div>
+          <div class="outcome-label">Refresh all flow</div>
+        </div>
+        <div class="outcome">
+          <div class="outcome-number">84/84</div>
+          <div class="outcome-label">UI patch validators</div>
+        </div>
+        <div class="outcome">
+          <div class="outcome-number">17/17</div>
+          <div class="outcome-label">Email link tests</div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Application Screenshots</h2>
+      <p class="tech">Real screenshots from the running application (sensitive data redacted):</p>
+      <div class="screenshot-gallery">
+        <figure class="screenshot">
+          <img src="screenshots/dashboard.png" alt="Dashboard — Lead Ledger view" loading="lazy" />
+          <figcaption>Dashboard — Lead ledger with filtering, sorting, and bulk actions</figcaption>
+        </figure>
+        <figure class="screenshot">
+          <img src="screenshots/lead-detail.png" alt="Lead Detail page" loading="lazy" />
+          <figcaption>Lead Detail — Full assessment findings, website screenshot, outreach controls</figcaption>
+        </figure>
+        <figure class="screenshot">
+          <img src="screenshots/inspect.png" alt="Inspect page" loading="lazy" />
+          <figcaption>Inspect — Deep-dive view with all findings, screenshots, and verification links</figcaption>
+        </figure>
+        <figure class="screenshot">
+          <img src="screenshots/stats.png" alt="Stats page" loading="lazy" />
+          <figcaption>Stats — Aggregate metrics, industry breakdown, and score distribution</figcaption>
+        </figure>
+        <figure class="screenshot">
+          <img src="screenshots/config.png" alt="Config page" loading="lazy" />
+          <figcaption>Config — API keys, sender identity, and target markets (keys masked)</figcaption>
+        </figure>
+        <figure class="screenshot">
+          <img src="screenshots/report.png" alt="Audit Report" loading="lazy" />
+          <figcaption>Audit Report — Prospect-facing document with only verified findings</figcaption>
+        </figure>
+        <figure class="screenshot">
+          <img src="screenshots/proposal.png" alt="Proposal page" loading="lazy" />
+          <figcaption>Proposal — Tailored proposal for businesses without a website</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>Outreach & Proposal System</h2>
+      <ul style="margin: 0.75rem 0 0 1.25rem;">
+        <li>Opens Gmail's web compose (not mailto:) with pre-filled subject, recipient, and body</li>
+        <li>Has no email-sending logic stored or compiled in — 100% draft-only</li>
+        <li>Proposals distinguish between "no website found" businesses and those with measurable defects</li>
+        <li>"Confirm: no website" button provides a manual path to mark leads as having no presence</li>
+      </ul>
+    </section>
+
+    <footer class="footer">
+      <p>Lead Intelligence Tool — Full-stack web application</p>
+      <p style="margin-top: 0.5rem;">Python / FastAPI / SQLite / HTML/CSS/JavaScript</p>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,76 @@
+{
+  "lead_id": 134,
+  "company_name": "Max Wiley & Co.",
+  "website_url": "http://www.maxwileysolicitors.co.uk/",
+  "assessed_at": "2026-12-07T00:32:44.953516",
+  "findings": [
+    {
+      "id": "no_ssl",
+      "label": "No valid SSL certificate",
+      "detail": "The certificate is expired, issued for a different name, or not trusted, so browsers warn visitors.",
+      "severity": "high",
+      "category": "error",
+      "count": null
+    },
+    {
+      "id": "no_viewport",
+      "label": "No mobile viewport tag",
+      "detail": "Phones show a shrunken desktop page, so text is tiny and visitors must pinch and zoom.",
+      "severity": "high",
+      "category": "mobile",
+      "count": null
+    },
+    {
+      "id": "low_contrast",
+      "label": "Text with too little contrast",
+      "detail": "This text is hard to read against its background, especially on a phone in daylight. (3 found)",
+      "severity": "medium",
+      "category": "accessibility",
+      "count": 3
+    },
+    {
+      "id": "missing_alt",
+      "label": "Images missing alternative text",
+      "detail": "Screen-reader users hear nothing for these images, and they are invisible to search engines. (4 found)",
+      "severity": "medium",
+      "category": "accessibility",
+      "count": 4
+    },
+    {
+      "id": "no_lang",
+      "label": "Page language not declared",
+      "detail": "Screen readers cannot tell which language to read the page in. (1 found)",
+      "severity": "medium",
+      "category": "accessibility",
+      "count": 1
+    },
+    {
+      "id": "no_meta_description",
+      "label": "No meta description",
+      "detail": "Google has no summary to show under the link in search results, so it invents one.",
+      "severity": "medium",
+      "category": "seo",
+      "count": null
+    },
+    {
+      "id": "slow_lcp",
+      "label": "Largest Contentful Paint needs improvement",
+      "detail": "Largest Contentful Paint measured 2.7 s (Google rates 2.5s or less as good).",
+      "severity": "medium",
+      "category": "performance",
+      "count": null
+    },
+    {
+      "id": "unlabelled_links",
+      "label": "Links with no readable text",
+      "detail": "These links have no text a screen reader can announce, so they are unusable for blind visitors. (1 found)",
+      "severity": "medium",
+      "category": "accessibility",
+      "count": 1
+    }
+  ],
+  "tool_notes": [],
+  "email_subject": "www.maxwileysolicitors.co.uk shows a 'Not secure' warning",
+  "email_body": "Hi there,\n\nWhen I opened www.maxwileysolicitors.co.uk, the certificate is expired, issued for a different name, or not trusted, so browsers warn visitors (your security certificate is expired or wrong, causing warning messages). for a business where visitors need to quickly see what you offer and trust you, the error on your website sounds like bad luck because the warning suggests the people behind the site are not careful, and that could raise doubts in the mind of someone who was looking for business.\n\nHowever, phones show a shrunken desktop page, so text is tiny and visitors must pinch and zoom (on phones, your site shows tiny text that visitors must zoom to read).\n\nI build and fix websites for various businesses and business organizations.\nWant me to send you two or three specific fixes? Free, no obligation either way.\n\nBest,\nSam\n\n---\nSamuel Ajayi\nGeneral Hospital, Omu-Aran 251103, Kwara, Nigeria\nDon't want emails like this? Reply with \"stop\" and I won't contact you again.",
+  "recorded_at": "2026-12-07T00:32:46.306908"
+}

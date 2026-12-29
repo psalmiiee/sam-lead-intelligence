@@ -156,7 +156,21 @@ async function loadDeletedLeads() {
       });
     });
 
-    els.deletedRows.querySelectorAll(".permanent-btn").forEach((btn) => {
+    const restoreAllBtn = document.getElementById("restoreAllBtn");
+  if (restoreAllBtn) {
+    restoreAllBtn.onclick = async () => {
+      if (!confirm("Restore all deleted leads?")) return;
+      try {
+        const r = await Api.restoreAllDeletedLeads();
+        showToast(`${r.restored} lead(s) restored.`);
+        await loadDeletedLeads();
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+  }
+
+  els.deletedRows.querySelectorAll(".permanent-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
         if (!confirm("Permanently delete this lead? This cannot be undone.")) return;
         try {

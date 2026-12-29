@@ -17,7 +17,11 @@ from modules.site_findings import (
     OFFLINE_STATES,
     extract_category_scores,
     extract_findings,
+    extract_additional_findings,
     findings_to_issue_strings,
+    merge_findings,
+    make_ssl_finding,
+    make_site_offline_finding,
 )
 from modules.urls import normalize_website_url
 
@@ -72,6 +76,13 @@ async def assess_website(
     reachability = await _check_reachability(website_url)
     if reachability["state"] in OFFLINE_STATES:
         findings, finding_notes = extract_findings({}, reachability=reachability)
+        # For offline sites, we want the screenshot (it shows the error page
+        # or lack of response). Try to get it from PageSpeed even though other
+        # checks won't run.
+        offline_screenshot = None
+        perf, _ = await _run_pagespeed(website_url, pagespeed_api_key, request_delay)
+        if perf is not None:
+            offline_screenshot = perf.get("screenshot")
         return {
             "has_website": True,
             "performance_score": None,
@@ -84,7 +95,7 @@ async def assess_website(
             "assessment_issues": findings_to_issue_strings(findings),
             "assessment_findings": findings,
             "assessment_tool_notes": finding_notes,
-            "website_screenshot": None,
+            "website_screenshot": offline_screenshot,
             "site_reachability": reachability["state"],
         }
 
@@ -124,6 +135,24 @@ async def assess_website(
     )
     tool_notes.extend(finding_notes)
 
+    # Extract additional findings from category scores and other Lighthouse data
+    additional_findings = extract_additional_findings(audits, category_scores)
+    all_findings = merge_findings(findings, additional_findings)
+
+    # Only keep the screenshot if there are real findings worth showing.
+    # Tool notes and clean sites don't warrant a screenshot — the screenshot
+    # is a generic mobile viewport capture, not an error screenshot.
+    if all_findings:
+        has_real_findings = any(f.get("severity") in ("high", "medium") for f in all_findings)
+    else:
+        has_real_findings = False
+
+    # For offline sites, we DO want the screenshot (it shows the error page)
+    if reachability and reachability.get("state") in OFFLINE_STATES:
+        has_real_findings = True
+
+    screenshot_to_store = website_screenshot if has_real_findings else None
+
     return {
         "has_website": True,
         "performance_score": category_scores.get("performance"),
@@ -133,10 +162,10 @@ async def assess_website(
         "mobile_friendly": mobile_friendly,
         "has_ssl": has_ssl,
         "has_viewport": has_viewport,
-        "assessment_issues": findings_to_issue_strings(findings),
-        "assessment_findings": findings,
+        "assessment_issues": findings_to_issue_strings(all_findings),
+        "assessment_findings": all_findings,
         "assessment_tool_notes": tool_notes,
-        "website_screenshot": website_screenshot,
+        "website_screenshot": screenshot_to_store,
     }
 
 
